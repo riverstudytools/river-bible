@@ -9,10 +9,15 @@ module.exports = {
     // bible.sqlite is opened by better-sqlite3's native binding, which reads
     // files at the OS level and can't see inside app.asar's virtual filesystem.
     // extraResource puts it in resources/ next to (not inside) the asar.
-    extraResource: ['./bible.sqlite'],
+    // build.sh sets RIVER_BIBLE_COPY_DB_SEPARATELY and copies the 1.3 GB file
+    // itself afterwards, with a progress bar, instead of the packager copying
+    // it silently.
+    extraResource: process.env.RIVER_BIBLE_COPY_DB_SEPARATELY ? [] : ['./bible.sqlite'],
     ignore: [
       /\/import($|\/)/,
-      /^\/bible\.sqlite$/,
+      /^\/bible\.sqlite(-shm|-wal)?$/,
+      /^\/build-progress\.js$/,
+      /^\/(logs|out|\.build-cache)($|\/)/,
     ],
     // The AppImage is assembled by build.sh (uruntime + appimagetool) from the
     // output of `electron-forge package`, so there is no AppImage maker below.

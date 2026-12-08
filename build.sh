@@ -7,6 +7,7 @@
 #   ./build.sh --no-publish     build only (still asks for / bumps a version, then restores it)
 #   ./build.sh --version 1.2.0  skip the version prompt
 #   ./build.sh --yes            skip the confirmation prompt
+#   ./build.sh --verbose        also show electron-forge's own debug log (very chatty)
 #
 # Prerequisites: bible.sqlite (run ./build_database.sh first), node + npm, git, curl,
 # and — for publishing — the GitHub CLI (`gh auth login`). No FUSE needed: the AppImage is
@@ -32,6 +33,7 @@ URUNTIME_URL="https://github.com/VHSgunzo/uruntime/releases/latest/download/urun
 
 PUBLISH=1
 ASSUME_YES=0
+VERBOSE=0
 NEXT=""
 
 while [ $# -gt 0 ]; do
@@ -39,7 +41,8 @@ while [ $# -gt 0 ]; do
     --no-publish) PUBLISH=0 ;;
     --yes|-y)     ASSUME_YES=1 ;;
     --version)    NEXT="${2:-}"; shift ;;
-    -h|--help)    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --verbose|-v) VERBOSE=1 ;;
+    -h|--help)    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)            echo "Unknown option: $1 (try --help)" >&2; exit 1 ;;
   esac
   shift
@@ -51,6 +54,29 @@ export NPM_CONFIG_ALLOW_GIT=all
 
 say()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[31mError: %s\033[0m\n' "$*" >&2; exit 1; }
+step() { printf '\033[2m   [%s] %s\033[0m\n' "$(date +%H:%M:%S)" "$*"; }
+
+# Runs a command that can't report its own progress, printing a status line every 15s: how long
+# it has been running and, if a path is given, how much it has written there. A long-running step
+# keeps growing; a stalled one stops growing, which is the sign to Ctrl+C and investigate.
+#   with_heartbeat "label" [watch-path|""] command args...
+with_heartbeat() {
+  local label="$1" watch="$2"; shift 2
+  local started=$SECONDS
+  (
+    while sleep 15; do
+      local size=""
+      [ -n "$watch" ] && [ -e "$watch" ] && size=", $(du -sh "$watch" 2>/dev/null | cut -f1) written to $watch"
+      printf '\033[2m   ... %s: still running after %ss%s\033[0m\n' "$label" "$((SECONDS - started))" "$size"
+    done
+  ) &
+  local hb=$! rc=0
+  "$@" || rc=$?
+  kill "$hb" 2>/dev/null; wait "$hb" 2>/dev/null || true
+  step "$label finished in $((SECONDS - started))s"
+  return "$rc"
+}
+
 confirm() { # prompt
   [ "$ASSUME_YES" = 1 ] && return 0
   local ans; read -r -p "$1 [y/N] " ans
@@ -84,6 +110,15 @@ fi
 # ---------------------------------------------------------------- version
 say "Installing dependencies"
 npm ci
+
+# yauzl 2.x (used through extract-zip by @electron/packager to unpack Electron) silently stalls
+# under Node 26 part-way through the zip, which hangs `electron-forge package` forever at
+# "Copying files". package.json overrides it to 3.x; make sure that took.
+YAUZL_VERSION="$(node -p "require('yauzl/package.json').version" 2>/dev/null || echo missing)"
+case "$YAUZL_VERSION" in
+  [3-9].*) step "node $(node -v), yauzl $YAUZL_VERSION" ;;
+  *) die "yauzl is $YAUZL_VERSION, which hangs while unpacking Electron on newer Node. Add \"overrides\": {\"yauzl\": \"^3.4.0\"} to package.json and run npm install." ;;
+esac
 
 CURRENT="$(node -p "require('./package.json').version")"
 LATEST_RELEASE="none yet"
@@ -157,13 +192,27 @@ fetch_tool "$URUNTIME_URL"     "$CACHE/uruntime"
 # ---------------------------------------------------------------- build
 say "Packaging the Electron app"
 rm -rf out
-npx electron-forge package --platform linux --arch x64
+# Packager's debug log names each step (download, extract, copy, prune, asar...) as it happens;
+# --verbose adds forge's own, much chattier, log on top.
+export DEBUG="electron-packager"
+[ "$VERBOSE" = 1 ] && export DEBUG="electron-packager,electron-forge:*,@electron/*"
+# bible.sqlite is copied below with a progress bar instead of by the packager (forge.config.js).
+export RIVER_BIBLE_COPY_DB_SEPARATELY=1
+PACKAGER_TMP="${TMPDIR:-/tmp}/electron-packager"
+with_heartbeat "electron-forge package" "$PACKAGER_TMP" \
+  npx electron-forge package --platform linux --arch x64
+unset DEBUG RIVER_BIBLE_COPY_DB_SEPARATELY
 PKG_DIR="$(ls -d out/*-linux-x64 | head -n1)"
 [ -d "$PKG_DIR" ] || die "electron-forge did not produce out/*-linux-x64"
+step "packaged app: $(du -sh "$PKG_DIR" | cut -f1) in $PKG_DIR"
 
 say "Assembling AppDir"
-mkdir -p "$APPDIR" "$RELEASE_DIR"
-cp -a "$PKG_DIR"/. "$APPDIR"/
+mkdir -p "$(dirname "$APPDIR")" "$RELEASE_DIR"
+rm -rf "$APPDIR"
+mv "$PKG_DIR" "$APPDIR"   # same filesystem: instant, no copy
+step "moved $PKG_DIR -> $APPDIR"
+step "copying bible.sqlite ($(du -h bible.sqlite | cut -f1)) into the app's resources/"
+node build-progress.js copy bible.sqlite "$APPDIR/resources/bible.sqlite"
 # AppImage mounts are nosuid, so Chromium's setuid helper can never work there; if it is present,
 # Chromium aborts with "The SUID sandbox helper binary was found, but is not configured correctly".
 # forge.config.js removes it; this is a safety net so a packager change can't ship it again.
@@ -202,7 +251,9 @@ say "Building the AppImage (uruntime)"
 OUT_NAME="River-Bible-${NEXT}-${ARCH}.AppImage"
 OUT="$RELEASE_DIR/$OUT_NAME"
 rm -f "$OUT"
-APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$ARCH" "$CACHE/appimagetool" \
+step "compressing $(du -sh "$APPDIR" | cut -f1) into $OUT (appimagetool / mksquashfs)"
+with_heartbeat "appimagetool" "$OUT" \
+  env APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$ARCH" "$CACHE/appimagetool" \
   --no-appstream \
   --runtime-file "$CACHE/uruntime" \
   "$APPDIR" "$OUT"
@@ -211,21 +262,21 @@ chmod +x "$OUT"
 
 # The in-app updater (electron-updater) reads this file to learn the newest version and verify the download.
 say "Writing latest-linux.yml"
+SHA512="$(node build-progress.js sha512 "$OUT")"
 node -e "
-  const fs=require('fs'), path=require('path'), crypto=require('crypto');
-  const [file, name, version]=process.argv.slice(1);
-  const buf=fs.readFileSync(file);
-  const sha512=crypto.createHash('sha512').update(buf).digest('base64');
+  const fs=require('fs'), path=require('path');
+  const [file, name, version, sha512]=process.argv.slice(1);
+  const size=fs.statSync(file).size;
   fs.writeFileSync(path.join(path.dirname(file),'latest-linux.yml'),
     'version: '+version+'\n'+
     'files:\n'+
     '  - url: '+name+'\n'+
     '    sha512: '+sha512+'\n'+
-    '    size: '+buf.length+'\n'+
+    '    size: '+size+'\n'+
     'path: '+name+'\n'+
     'sha512: '+sha512+'\n'+
     'releaseDate: \''+new Date().toISOString()+'\'\n');
-" "$OUT" "$OUT_NAME" "$NEXT"
+" "$OUT" "$OUT_NAME" "$NEXT" "$SHA512"
 
 say "Built $OUT ($(du -h "$OUT" | cut -f1))"
 
@@ -245,6 +296,8 @@ PRE_FLAG=()
 [[ "$NEXT" == *-* ]] && PRE_FLAG=(--prerelease)
 
 git push origin HEAD "$TAG"
+step "uploading $(du -h "$OUT" | cut -f1) to GitHub (gh shows no progress of its own)"
+with_heartbeat "gh release create" "" \
 gh release create "$TAG" \
   "$OUT" "$RELEASE_DIR/latest-linux.yml" \
   --repo "$REPO" --verify-tag \
