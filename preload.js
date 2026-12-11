@@ -9,6 +9,14 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+async function moduleInvoke(channel, ...args) {
+  const r = await ipcRenderer.invoke(channel, ...args);
+  if (r && r.ok) return r.value;
+  const err = new Error((r && r.error) || 'module request failed');
+  err.statusCode = r && r.statusCode;
+  throw err;
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   listTranslations: () => ipcRenderer.invoke('db:listTranslations'),
   getBookWords: (translationId, bookKey) => ipcRenderer.invoke('db:getBookWords', translationId, bookKey),
@@ -22,6 +30,28 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getCrossReferences: (translationId, bookKey, chapter, fromVerse, toVerse) => ipcRenderer.invoke('db:getCrossReferences', translationId, bookKey, chapter, fromVerse, toVerse),
   searchLexicon: (query) => ipcRenderer.invoke('db:searchLexicon', query),
   getWordOccurrencesByQuery: (query, translationId) => ipcRenderer.invoke('db:getWordOccurrencesByQuery', query, translationId),
+
+  // ---- add-on modules (see module-host.js) ----
+  // One generic channel for every module, so a new module never needs a
+  // new line here. Main answers { ok, value } / { ok: false, error }; these
+  // turn that back into a value or a plain Error with the module's message.
+  listModules: () => moduleInvoke('module:list'),
+  getModuleUi: (id) => moduleInvoke('module:getUi', id),
+  callModule: (id, op, args) => moduleInvoke('module:call', id, op, args),
+  // Settings ▸ Modules (desktop only)
+  setModuleEnabled: (id, enabled) => moduleInvoke('module:setEnabled', id, enabled),
+  reloadModules: () => moduleInvoke('module:reload'),
+  installModuleFromFile: () => moduleInvoke('module:installFile'),
+  installModuleFromUrl: (url, sha256) => moduleInvoke('module:installUrl', url, sha256),
+  checkModuleUpdate: (id) => moduleInvoke('module:checkUpdate', id),
+  updateModule: (id) => moduleInvoke('module:update', id),
+  removeModule: (id) => moduleInvoke('module:remove', id),
+  openModulesFolder: () => moduleInvoke('module:openFolder'),
+  onModuleProgress: (callback) => {
+    const listener = (event, p) => callback(p);
+    ipcRenderer.on('module:progress', listener);
+    return () => ipcRenderer.removeListener('module:progress', listener);
+  },
 
   // ---- settings/session persistence ----
   // Both sides treat this as an opaque JSON blob — shape lives entirely

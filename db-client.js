@@ -38,12 +38,12 @@ async function getJson(res) {
 // forever, giving callers a rejected promise they can actually catch and
 // show a retry for.
 const REQUEST_TIMEOUT_MS = 20000;
-async function fetchJson(url) {
+async function fetchJson(url, init) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let res;
   try {
-    res = await fetch(url, { signal: controller.signal });
+    res = await fetch(url, Object.assign({ signal: controller.signal }, init || {}));
   } catch (err) {
     if (err.name === 'AbortError') {
       throw new Error('Request timed out after ' + (REQUEST_TIMEOUT_MS / 1000) + 's \u2014 the server may be slow or unreachable.');
@@ -232,4 +232,42 @@ export async function getWordOccurrencesByQuery(query, translationId) {
   const params = new URLSearchParams({ translationId: String(translationId) });
   const data = await fetchJson('/api/lexicon-search/occurrences/' + encodeURIComponent(query) + '?' + params.toString());
   return { query: data.query, mode: data.mode, data: data.data, candidates: data.candidates };
+}
+// ---------------------------------------------------------------------
+// Add-on modules (see module-host.js). Every module goes through these
+// three calls, so adding a module never means touching this file.
+
+// Every module that loaded. Returns [{ id, name, version, description,
+// license, homepage, hasUi, contributes: { sidebarPanes: [...] } }].
+export async function listModules() {
+  if (window.electronAPI) {
+    return window.electronAPI.listModules ? await window.electronAPI.listModules() : [];
+  }
+  const data = await fetchJson('/api/modules');
+  return data.modules;
+}
+
+// A module's UI as text: { script, style, fonts } — fonts is River's own
+// @font-face CSS with the font files inlined (see app-fonts.js). index.html
+// runs it all in a sandboxed iframe, never in the page itself.
+export async function getModuleUi(id) {
+  if (window.electronAPI) {
+    return await window.electronAPI.getModuleUi(id);
+  }
+  const data = await fetchJson('/api/modules/' + encodeURIComponent(id) + '/ui');
+  return { script: data.script, style: data.style, fonts: data.fonts || '' };
+}
+
+// Runs one of a module's operations. args must be JSON-serializable.
+export async function callModule(id, op, args) {
+  if (window.electronAPI) {
+    return await window.electronAPI.callModule(id, op, args === undefined ? null : args);
+  }
+  const base = '/api/m/' + encodeURIComponent(id) + '/' + encodeURIComponent(op);
+  const json = JSON.stringify(args === undefined ? null : args);
+  // Short arguments go in the URL (cacheable GET); long ones in a POST body.
+  const data = json.length <= 1500
+    ? await fetchJson(base + '?a=' + encodeURIComponent(json))
+    : await fetchJson(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ args: args }) });
+  return data.result;
 }

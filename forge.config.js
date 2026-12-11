@@ -16,6 +16,8 @@ module.exports = {
     ignore: [
       /\/import($|\/)/,
       /^\/bible\.sqlite(-shm|-wal)?$/,
+      /^\/modules($|\/)/,      // a dev's installed modules never get baked into the app
+      /^\/test($|\/)/,
       /^\/build-progress\.js$/,
       /^\/(logs|out|\.build-cache)($|\/)/,
     ],

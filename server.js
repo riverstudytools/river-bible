@@ -5,6 +5,8 @@ const fs = require('fs');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { createQueries } = require('./db-queries');
+const { createModuleHost } = require('./module-host');
+const { fontFaceCss } = require('./app-fonts');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,7 +17,19 @@ const db = new Database(dbPath, { timeout: 5000, readonly: true });
 
 const queries = createQueries(db);
 
-app.use(express.json());
+/* Add-on modules (see module-host.js and modules/README.md). Loaded from
+   ./modules, or RIVER_MODULES_DIR; each runs in a process of its own. On the
+   website the site's administrator installs them (by copying the folder in,
+   e.g. with fathers-lookup's build_river_module.sh --install) and restarts
+   the server; visitors can only hide a module's pane for themselves.
+   Module files are never served directly: their data and code reach
+   visitors only through the routes below. */
+const modulesDir = process.env.RIVER_MODULES_DIR || path.join(__dirname, 'modules');
+const moduleHostReady = createModuleHost({ dirs: [modulesDir] })
+  .catch((err) => { console.error('Modules disabled:', err); return null; });
+
+app.use(express.json({ limit: '100kb' }));
+app.use('/modules', (req, res) => res.status(404).end());
 app.use(express.static(__dirname));
 
 /* ================================================================
@@ -248,6 +262,55 @@ app.get('/api/lexicon-search/occurrences/:query', (req, res) => {
     sendError(res, err);
   }
 });
+
+// GET /api/modules
+// Every add-on module found, with its status ('ready', 'starting', 'failed'…)
+// and what it adds to the UI.
+app.get('/api/modules', async (req, res) => {
+  try {
+    const host = await moduleHostReady;
+    res.json({ ok: true, apiVersion: host ? host.apiVersion : 0, modules: host ? host.list() : [] });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// GET /api/modules/:id/ui
+// The module's UI script and stylesheet, as text, plus River's own fonts
+// inlined as CSS (the sandboxed frame can't load fonts/ itself — see
+// app-fonts.js). index.html runs them in a sandboxed iframe — they are never
+// loaded into the page itself.
+app.get('/api/modules/:id/ui', async (req, res) => {
+  try {
+    const host = await moduleHostReady;
+    if (!host) return res.status(404).json({ ok: false, error: 'modules are disabled' });
+    res.json({ ok: true, ...host.getUi(req.params.id), fonts: fontFaceCss(__dirname) });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// GET  /api/m/:id/:op?a=<JSON arguments>
+// POST /api/m/:id/:op   body: { "args": ... }   (for arguments too long for a URL)
+// Runs one of a module's operations in its sandbox. The module's result is
+// returned as { ok: true, result }.
+async function moduleCall(req, res, args) {
+  try {
+    const host = await moduleHostReady;
+    if (!host) return res.status(404).json({ ok: false, error: 'modules are disabled' });
+    res.json({ ok: true, result: await host.call(req.params.id, req.params.op, args) });
+  } catch (err) {
+    sendError(res, err);
+  }
+}
+app.get('/api/m/:id/:op', (req, res) => {
+  let args = null;
+  if (typeof req.query.a === 'string') {
+    try { args = JSON.parse(req.query.a); } catch (e) { return res.status(400).json({ ok: false, error: 'a= must be JSON' }); }
+  }
+  return moduleCall(req, res, args);
+});
+app.post('/api/m/:id/:op', (req, res) => moduleCall(req, res, req.body ? req.body.args : null));
 
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);

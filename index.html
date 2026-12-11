@@ -1084,6 +1084,33 @@ html.dark .chapter-nav-btn:disabled{ opacity:.22; }
   padding:6px;
 }
 .sidebar-body::-webkit-scrollbar{ width:9px; }
+/* Add-on module panes (see ADD-ON MODULE PANES in the script): the frame
+   takes the sidebar body's place and scrolls on its own. */
+.module-host{ flex:1; min-height:0; display:flex; }
+.module-host[hidden]{ display:none; }
+.module-frame{ flex:1; width:100%; border:0; background:transparent; color-scheme:normal; }
+.module-frame[hidden]{ display:none; }
+
+/* Settings ▸ Modules */
+.modules-list{ display:flex; flex-direction:column; gap:8px; margin:4px 0 10px; }
+.modules-empty{ color:var(--dim-fg); font-size:.92em; padding:4px 2px; }
+.module-card{ border:1px solid var(--card-border); border-radius:var(--radius-card); background:var(--view-bg); padding:10px 12px; }
+.module-card.is-off .module-card-desc, .module-card.is-off .module-card-name{ opacity:.6; }
+.module-card-head{ display:flex; align-items:center; gap:8px; }
+.module-card-title{ flex:1; min-width:0; }
+.module-card-name{ font-weight:600; }
+.module-card-version{ color:var(--dim-fg); font-size:.88em; margin-left:6px; }
+.module-card-badge{ display:inline-block; font-size:.75em; padding:1px 7px; border-radius:99px; background:var(--subtle-bg-active); color:var(--dim-fg); margin-left:6px; vertical-align:1px; }
+.module-card-desc{ font-size:.92em; margin-top:4px; }
+.module-card-meta{ font-size:.85em; color:var(--dim-fg); margin-top:4px; overflow-wrap:anywhere; }
+.module-card-meta a{ color:var(--accent); }
+.module-card-error{ font-size:.88em; color:var(--red-letter); margin-top:6px; overflow-wrap:anywhere; }
+.module-card-note{ font-size:.88em; color:var(--dim-fg); margin-top:6px; }
+.module-card-actions{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.module-card-actions:empty{ display:none; }
+.module-card-actions .btn.danger{ color:var(--red-letter); }
+.module-install-status:empty{ display:none; }
+.module-install-status.is-error{ color:var(--red-letter); }
 .sidebar-body::-webkit-scrollbar-thumb{ background:var(--scrollbar); border-radius:99px; }
 .sidebar-empty, .sidebar-loading{
   padding:50px 18px;
@@ -3186,6 +3213,25 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
         <div class="menu-separator"></div>
       </div>
 
+      <div class="settings-section-hdg">Modules</div>
+      <p class="settings-hint" id="settingsModulesHint">Add-ons such as the Church Fathers. Switch one off to hide its sidebar tab on this device.</p>
+      <div id="settingsModulesList" class="modules-list" aria-live="polite"></div>
+      <!-- Electron only: on the website the site's administrator installs modules. -->
+      <div id="settingsModulesInstall" hidden>
+        <div class="menu-row menu-row-wrap">
+          <label class="menu-row-label" for="settingsModuleUrlInput">Install from Address</label>
+          <input type="text" id="settingsModuleUrlInput" class="settings-text-input" placeholder="https://…/module.tar.gz" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="settings-import-export">
+          <button type="button" class="btn flat" id="settingsModuleUrlBtn">Install</button>
+          <button type="button" class="btn flat" id="settingsModuleFileBtn">Install from File…</button>
+          <button type="button" class="btn flat" id="settingsModuleFolderBtn">Open Modules Folder</button>
+        </div>
+        <p class="settings-hint module-install-status" id="settingsModuleStatus" aria-live="polite"></p>
+      </div>
+
+      <div class="menu-separator"></div>
+
       <div class="settings-section-hdg">Translations</div>
       <p class="settings-hint">Arrange translations into groups — drag a translation chip to reorder it within its group, or drag a group's handle to reorder the groups themselves. Groups appear in this order in every translation dropdown, and a translation can belong to more than one group at once (e.g. a favorite Old Testament text).</p>
       <div id="translationGroupsList" class="translation-groups-list"></div>
@@ -3312,6 +3358,7 @@ var state = {
   // Electron/AppImage only — see updater.js. 'github' (default) | 'custom' | 'off'; updateUrl is used by 'custom'.
   updateMode: 'github',
   updateUrl: '',
+  disabledModules: [],      // module ids switched off in Settings ▸ Modules
   tabs: [],              // open tabs, in tab-strip display order
   mru: [],               // tab ids, most-recently-used first (drives the alt-tab-style switcher)
   focusedPaneIndex: 0,    // which pane the search box / nav buttons / keyboard shortcuts act on
@@ -3375,7 +3422,7 @@ function setStatus(msg, kind){
 import { listTranslations, getBookWords, getChapterWords as _getChapterWords, getAvailableBooks as _getAvailableBooks,
   getBookStructure as _getBookStructure, search as _dbSearch,
   getLexiconEntry, searchLexicon, getWordOccurrences, getWordOccurrencesByQuery,
-  getVersificationLinks, getCrossReferences } from './db-client.js';
+  getVersificationLinks, getCrossReferences, listModules, getModuleUi, callModule } from './db-client.js';
 
 /* ---------------- Greek Daniel / Greek Esther stand-ins ----------------
    A translation that has only "Greek Daniel" (no plain Daniel) or only
@@ -5489,7 +5536,8 @@ var SIDEBAR_STATE_FIELDS = [
   'occFamilyLoading', 'occFamilyError', 'occurrencesViewList', 'occInfoOpen',
   'lexFamilyBase', 'lexFamilyEntries', 'lexFamilyOpen', 'lexFamilyLoading', 'lexFamilyError', 'lexFamilyChecked',
   'highlightAnchor', 'highlightLiteral',
-  'xrefsLoading', 'xrefsData', 'xrefsQueryKey'
+  'xrefsLoading', 'xrefsData', 'xrefsQueryKey',
+  'moduleStates'
 ];
 
 // What a tab that has never had a sidebar starts with — the same values makePane starts a pane with.
@@ -5504,6 +5552,7 @@ function freshSidebarState(){
     lexFamilyBase: null, lexFamilyEntries: {}, lexFamilyOpen: {}, lexFamilyLoading: false, lexFamilyError: false, lexFamilyChecked: false,
     highlightAnchor: null, highlightLiteral: null,
     xrefsLoading: false, xrefsData: null, xrefsQueryKey: null,
+    moduleStates: {},
     // DOM-side bits that aren't pane fields
     sidebarTitleText: 'Search', searchInputValue: '', lexQueryValue: '', bodyScrollTop: 0, selectedVerses: {}
   };
@@ -5519,7 +5568,8 @@ function captureSidebarState(pane){
   s.bodyScrollTop = pane.sidebarBodyEl.scrollTop;
   // The Cross References list is derived from the verse selection (see xrefsTargetForPane), which
   // a fresh render wipes — keep it so a restored Xrefs sidebar still shows the verse it was showing.
-  s.selectedVerses = (pane.sidebarMode === 'xrefs' && pane.selectedVerses) ? Object.assign({}, pane.selectedVerses) : {};
+  // Module panes follow the verse selection the same way.
+  s.selectedVerses = ((pane.sidebarMode === 'xrefs' || isModuleMode(pane.sidebarMode)) && pane.selectedVerses) ? Object.assign({}, pane.selectedVerses) : {};
   // Anything still loading can't finish for this tab once it's been left (its response is dropped —
   // see applySidebarState), so record it as "not loaded yet" and let the restore refetch it.
   if (s.searching){ s.searching = false; s.searchStale = true; }
@@ -5545,6 +5595,7 @@ function cloneSidebarState(s){
     c[k] = Object.assign({}, s[k]);
   });
   if (s.xrefsData) c.xrefsData = Object.assign({}, s.xrefsData);
+  c.moduleStates = Object.assign({}, s.moduleStates || {});
   // The new tab shows a different passage, so a verse selection from the source tab doesn't carry over.
   c.selectedVerses = {};
   return c;
@@ -5556,6 +5607,7 @@ function applySidebarState(paneIndex, s){
   // Responses to lookups the previous tab started would otherwise land in this tab's sidebar.
   pane.lexiconRequestId++; pane.occurrencesRequestId++; pane.xrefsRequestId++; pane.lexFamilyToken++;
   SIDEBAR_STATE_FIELDS.forEach(function(k){ pane[k] = s[k]; });
+  if (!pane.moduleStates) pane.moduleStates = {};   // a tab saved before modules existed
   // Keep Sidebar Open may have been switched on while this tab was in the background.
   if (state.keepSidebarOpen) pane.searchSidebarOpen = true;
 
@@ -5582,10 +5634,15 @@ function renderSidebarFromState(paneIndex, s){
   var open = pane.searchSidebarOpen;
   var hint = '<div class="sidebar-empty">Click a word in the text, or paste a Strong\u2019s number/lexeme/word above, to look it up here.</div>';
 
-  if (mode === 'search'){
+  if (mode === 'search' || (isModuleMode(mode) && !moduleRegistry.byKey[mode])){   // (a module since removed falls back to Search)
     setSidebarMode(paneIndex, 'search');
     renderSearchResults(paneIndex);
     if (open) rerunStaleSearch(paneIndex);
+    return;
+  }
+  if (isModuleMode(mode)){
+    // renderTabIntoPane pushes the passage once it has rendered (the verse selection is restored there).
+    setSidebarMode(paneIndex, mode);
     return;
   }
   if (mode === 'xrefs'){
@@ -6138,12 +6195,14 @@ function renderSearchResults(paneIndex){
 // here.
 function setSidebarMode(paneIndex, mode, title){
   var pane = panes[paneIndex];
+  var moduleEntry = isModuleMode(mode) ? moduleRegistry.byKey[mode] : null;
   pane.sidebarMode = mode;
-  pane.testamentFilterEl.hidden = mode === 'lexicon';
+  pane.testamentFilterEl.hidden = mode === 'lexicon' || !!moduleEntry;
   pane.sidebarSearchRowEl.hidden = mode !== 'search';
   pane.lexQueryRowEl.hidden = (mode !== 'lexicon' && mode !== 'occurrences');
-  pane.sidebarTitleEl.textContent = title ||
-    (mode === 'search' ? 'Search' : mode === 'occurrences' ? 'Occurrences' : mode === 'xrefs' ? 'Cross References' : 'Dictionary');
+  pane.sidebarTitleEl.textContent = title || (moduleEntry ? moduleEntry.title :
+    (mode === 'search' ? 'Search' : mode === 'occurrences' ? 'Occurrences' : mode === 'xrefs' ? 'Cross References' : 'Dictionary'));
+  syncModuleHost(paneIndex);
   Array.prototype.forEach.call(pane.sidebarModeTabsEl.querySelectorAll('[data-mode]'), function(b){
     b.classList.toggle('active', b.getAttribute('data-mode') === mode);
   });
@@ -6170,6 +6229,7 @@ function rerunStaleSearch(paneIndex){
 
 function switchSidebarMode(paneIndex, mode){
   var pane = panes[paneIndex];
+  if (isModuleMode(mode)){ switchToModuleMode(paneIndex, mode); return; }
   openSearchSidebar(paneIndex);
   if (mode === 'search'){
     setSidebarMode(paneIndex, 'search');
@@ -6219,6 +6279,551 @@ function switchSidebarMode(paneIndex, mode){
   }
   openOccurrencesSidebar(pane.currentWordStrong, pane.currentWordLemma, paneIndex);
 }
+
+/* ================================================================
+   ADD-ON MODULE PANES
+   Modules (see module-host.js and modules/README.md) can add tabs to the
+   sidebar. A module's UI never runs in this page: each module pane is an
+   <iframe sandbox="allow-scripts"> built from the module's script, with a
+   Content-Security-Policy that forbids every network request. It can't
+   read or change this page, cookies or storage, can't open windows or
+   navigate the app, and reaches River only through postMessage requests
+   that the code below checks and carries out:
+
+     call(op, args)          run one of the module's own server operations
+     openReference(ref)      open a Bible reference (in a new tab by default)
+     openExternal(url)       open an http(s) link in the system browser
+     setState(obj)           remember per-tab state (restored with the tab)
+     setTitle(text)          the sidebar title
+
+   In return the frame receives the passage in view ("context") whenever it
+   changes, and River's theme colours.
+
+   Sidebar modes for modules are named 'm:<moduleId>:<paneId>'.
+   ================================================================ */
+
+var MODULE_MODE_PREFIX = 'm:';
+var moduleRegistry = { panes: [], byKey: {}, modules: {} };
+var moduleUiPromises = {};
+
+function isModuleMode(mode){ return typeof mode === 'string' && mode.indexOf(MODULE_MODE_PREFIX) === 0; }
+
+// USFM book codes — the lingua franca modules key their data on. River's
+// own book keys are lowercase English names.
+var USFM_BY_BOOK = {
+  'genesis':'GEN','exodus':'EXO','leviticus':'LEV','numbers':'NUM','deuteronomy':'DEU','joshua':'JOS','judges':'JDG','ruth':'RUT',
+  '1 samuel':'1SA','2 samuel':'2SA','1 kings':'1KI','2 kings':'2KI','1 chronicles':'1CH','2 chronicles':'2CH','ezra':'EZR','nehemiah':'NEH',
+  'esther':'EST','job':'JOB','psalms':'PSA','proverbs':'PRO','ecclesiastes':'ECC','song of solomon':'SNG','isaiah':'ISA','jeremiah':'JER',
+  'lamentations':'LAM','ezekiel':'EZK','daniel':'DAN','hosea':'HOS','joel':'JOL','amos':'AMO','obadiah':'OBA','jonah':'JON','micah':'MIC',
+  'nahum':'NAM','habakkuk':'HAB','zephaniah':'ZEP','haggai':'HAG','zechariah':'ZEC','malachi':'MAL',
+  'matthew':'MAT','mark':'MRK','luke':'LUK','john':'JHN','acts':'ACT','romans':'ROM','1 corinthians':'1CO','2 corinthians':'2CO',
+  'galatians':'GAL','ephesians':'EPH','philippians':'PHP','colossians':'COL','1 thessalonians':'1TH','2 thessalonians':'2TH',
+  '1 timothy':'1TI','2 timothy':'2TI','titus':'TIT','philemon':'PHM','hebrews':'HEB','james':'JAS','1 peter':'1PE','2 peter':'2PE',
+  '1 john':'1JN','2 john':'2JN','3 john':'3JN','jude':'JUD','revelation':'REV',
+  'tobit':'TOB','judith':'JDT','greek esther':'ESG','esther (greek)':'ESG','additions to esther':'ADE','wisdom of solomon':'WIS',
+  'sirach':'SIR','baruch':'BAR','letter of jeremiah':'LJE','song of the three children':'S3Y','prayer of azariah':'S3Y',
+  'susanna':'SUS','bel and the dragon':'BEL','greek daniel':'DAG','daniel (greek)':'DAG',
+  '1 maccabees':'1MA','2 maccabees':'2MA','3 maccabees':'3MA','4 maccabees':'4MA','1 esdras':'1ES','2 esdras':'2ES',
+  'prayer of manasseh':'MAN','psalm 151':'PS2','odes':'ODA','psalms of solomon':'PSS'
+};
+
+function normalizeModuleIdList(v){
+  if (!Array.isArray(v)) return [];
+  return v.filter(function(x){ return typeof x === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(x); })
+          .filter(function(x, i, arr){ return arr.indexOf(x) === i; });
+}
+
+function fetchModuleList(){
+  return listModules().catch(function(err){ console.warn('Modules unavailable:', err.message); return []; });
+}
+
+// Whether a module's panes should show: it's running (or starting) and not
+// switched off in Settings ▸ Modules. On the desktop a switched-off module
+// isn't running at all; on the website it still runs for other visitors and
+// is just hidden here.
+function moduleIsUsable(m){
+  return !!m && !!m.id && m.hasUi && (m.status === 'ready' || m.status === 'starting') &&
+    state.disabledModules.indexOf(m.id) < 0;
+}
+
+// Builds the sidebar tabs from the module list. Called at startup (before the
+// saved session is restored, so a tab left on a module pane comes back on
+// it) and again whenever modules change (refreshModules).
+var moduleStartingTimer = null;
+async function loadModuleRegistry(listPromise){
+  var list = await (listPromise || fetchModuleList());
+  // A module that is still starting shows as such in Settings; look again
+  // shortly so its card (and any failure) updates by itself.
+  clearTimeout(moduleStartingTimer);
+  if ((list || []).some(function(m){ return m.status === 'starting'; })){
+    moduleStartingTimer = setTimeout(function(){ refreshModules([]); }, 1000);
+  }
+  moduleRegistry = { panes: [], byKey: {}, modules: {}, all: list || [] };
+  (list || []).forEach(function(m){
+    if (!m.id) return;
+    moduleRegistry.modules[m.id] = m;
+    if (!moduleIsUsable(m)) return;
+    ((m.contributes && m.contributes.sidebarPanes) || []).forEach(function(p){
+      var key = MODULE_MODE_PREFIX + m.id + ':' + p.id;
+      var entry = { key: key, moduleId: m.id, paneId: p.id, label: p.label, title: p.title || p.label };
+      moduleRegistry.panes.push(entry);
+      moduleRegistry.byKey[key] = entry;
+    });
+  });
+  panes.forEach(function(pane){
+    Array.prototype.forEach.call(pane.sidebarModeTabsEl.querySelectorAll('.module-mode-tab'), function(b){ b.remove(); });
+    moduleRegistry.panes.forEach(function(entry){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mode-tab-btn module-mode-tab';
+      b.setAttribute('data-mode', entry.key);
+      b.textContent = entry.label;
+      b.title = moduleRegistry.modules[entry.moduleId].name;
+      if (pane.sidebarMode === entry.key) b.classList.add('active');
+      pane.sidebarModeTabsEl.appendChild(b);
+    });
+  });
+}
+
+// After modules were installed, updated, removed, switched on or off:
+// rebuild the tabs, throw away frames of modules that changed or went away
+// (an open pane of a changed module reloads in place), and move any pane
+// whose module is gone back to Search.
+async function refreshModules(changedIds){
+  changedIds = changedIds || [];
+  changedIds.forEach(function(id){ delete moduleUiPromises[id]; });
+  await loadModuleRegistry();
+  panes.forEach(function(pane, paneIndex){
+    if (pane.moduleFrames){
+      Object.keys(pane.moduleFrames).forEach(function(key){
+        var f = pane.moduleFrames[key];
+        if (!moduleRegistry.byKey[key] || changedIds.indexOf(f.entry.moduleId) >= 0){
+          f.iframe.remove();
+          delete pane.moduleFrames[key];
+        }
+      });
+    }
+    if (isModuleMode(pane.sidebarMode)){
+      if (!moduleRegistry.byKey[pane.sidebarMode]){
+        if (pane.searchSidebarOpen) switchSidebarMode(paneIndex, 'search');
+        else setSidebarMode(paneIndex, 'search');
+      } else {
+        setSidebarMode(paneIndex, pane.sidebarMode);   // recreates a dropped frame; it asks for the passage when ready
+      }
+    }
+  });
+  if (!settingsOverlay.hidden) renderModulesSettings();
+}
+
+// Settings import / Restore Defaults can change disabledModules wholesale.
+function applyDisabledModulesChange(){
+  if (!moduleRegistry.all) return;      // still starting up; the registry reads state.disabledModules itself
+  var jobs = [];
+  if (window.electronAPI && window.electronAPI.setModuleEnabled){
+    moduleRegistry.all.forEach(function(m){
+      if (!m.id) return;
+      var want = state.disabledModules.indexOf(m.id) < 0;
+      if (want !== (m.status !== 'disabled')) jobs.push(window.electronAPI.setModuleEnabled(m.id, want).catch(function(){}));
+    });
+  }
+  Promise.all(jobs).then(function(){ refreshModules([]); });
+}
+
+// The holder for a pane's module frames sits right after its sidebar body
+// and takes its place while a module mode is showing.
+function moduleHostElFor(pane){
+  if (pane.moduleHostEl) return pane.moduleHostEl;
+  var el = document.createElement('div');
+  el.className = 'module-host';
+  el.hidden = true;
+  pane.sidebarBodyEl.parentNode.insertBefore(el, pane.sidebarBodyEl.nextSibling);
+  pane.moduleHostEl = el;
+  pane.moduleFrames = {};
+  return el;
+}
+
+// Shows or hides module frames to match pane.sidebarMode. Called from
+// setSidebarMode for every mode change, built-in or not.
+function syncModuleHost(paneIndex){
+  var pane = panes[paneIndex];
+  var mode = pane.sidebarMode;
+  var showing = isModuleMode(mode) && !!moduleRegistry.byKey[mode];
+  if (!showing && !pane.moduleHostEl){ pane.sidebarBodyEl.hidden = false; return; }
+  var host = moduleHostElFor(pane);
+  host.hidden = !showing;
+  pane.sidebarBodyEl.hidden = showing;
+  Object.keys(pane.moduleFrames).forEach(function(key){ pane.moduleFrames[key].iframe.hidden = key !== mode; });
+  if (showing) ensureModuleFrame(paneIndex, mode);
+}
+
+function moduleThemeSnapshot(){
+  var cs = getComputedStyle(document.documentElement);
+  var vars = {};
+  ['--window-bg','--headerbar-bg','--view-bg','--card-border','--fg','--dim-fg','--subtle-bg','--subtle-bg-hover',
+   '--subtle-bg-active','--accent','--accent-fg','--accent-bg-soft','--hit-bg','--red-letter','--shadow-1','--shadow-2',
+   '--scrollbar','--radius-card','--radius-btn','--text-scale','--mobile-font-bump'].forEach(function(name){
+    var v = cs.getPropertyValue(name);
+    if (v) vars[name] = v.trim();
+  });
+  return { vars: vars, dark: document.documentElement.classList.contains('dark') };
+}
+
+function pushModuleTheme(){
+  if (!panes) return;   // called during startup before the panes exist
+  var theme = moduleThemeSnapshot();
+  panes.forEach(function(pane){
+    if (!pane.moduleFrames) return;
+    Object.keys(pane.moduleFrames).forEach(function(key){ postToModuleFrame(pane.moduleFrames[key], { type: 'theme', theme: theme }); });
+  });
+}
+
+// Inside the frame: the `river` object, link handling and theme updates.
+// Module code runs after this, in the same frame.
+var MODULE_FRAME_BRIDGE = '(' + function(){
+  var pending = {}, seq = 0, handlers = [], last = null, outstanding = 0;
+  function send(m){ parent.postMessage(m, '*'); }
+  function applyTheme(t){
+    var r = document.documentElement;
+    Object.keys(t.vars || {}).forEach(function(k){ r.style.setProperty(k, t.vars[k]); });
+    r.classList.toggle('dark', !!t.dark);
+    r.style.colorScheme = t.dark ? 'dark' : 'light';
+  }
+  window.addEventListener('message', function(e){
+    if (e.source !== parent) return;
+    var m = e.data || {};
+    if (m.type === 'result'){
+      var p = pending[m.id];
+      if (!p) return;
+      delete pending[m.id];
+      outstanding--;
+      if (m.error) p.reject(new Error(m.error)); else p.resolve(m.result);
+    } else if (m.type === 'context'){
+      last = m.context;
+      handlers.forEach(function(fn){ try { fn(last); } catch (err){ console.error(err); } });
+    } else if (m.type === 'theme'){
+      applyTheme(m.theme);
+    }
+  });
+  window.river = Object.freeze({
+    call: function(op, args){
+      return new Promise(function(resolve, reject){
+        if (outstanding >= 16) return reject(new Error('too many requests at once'));
+        var id = ++seq;
+        outstanding++;
+        pending[id] = { resolve: resolve, reject: reject };
+        send({ type: 'call', id: id, op: String(op), args: args === undefined ? null : args });
+      });
+    },
+    onContext: function(fn){ handlers.push(fn); if (last) fn(last); },
+    getContext: function(){ return last; },
+    openReference: function(ref, opts){
+      opts = opts || {};
+      send({ type: 'openReference', ref: String(ref), newTab: opts.newTab !== false, standard: opts.standard !== false });
+    },
+    openExternal: function(url){ send({ type: 'openExternal', url: String(url) }); },
+    setState: function(s){ send({ type: 'setState', state: s === undefined ? null : s }); },
+    setTitle: function(t){ send({ type: 'setTitle', title: String(t == null ? '' : t) }); }
+  });
+  // <a data-ref="John 3:16"> opens a Bible reference; http(s) links go to the
+  // system browser; anything else would only navigate the frame, so it's ignored.
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a[href], [data-ref]');
+    if (!a) return;
+    if (a.hasAttribute('data-ref')){ e.preventDefault(); window.river.openReference(a.getAttribute('data-ref')); return; }
+    var href = a.getAttribute('href') || '';
+    if (href.charAt(0) === '#') return;
+    e.preventDefault();
+    if (/^https?:\/\//i.test(href)) window.river.openExternal(href);
+  });
+  applyTheme(window.__riverInitialTheme || {});
+} + ')();';
+
+// Base look for module content, so a module matches River without copying its CSS.
+// Fonts: River's UI stack on body; .river-serif is the reading text's stack;
+// .lang-hebrew/.lang-aramaic/.lang-syriac/.lang-samaritan are copied from this
+// page at runtime (moduleScriptFontCss), and the fonts River bundles arrive
+// inlined with the module's UI (see app-fonts.js).
+var MODULE_FRAME_BASE_CSS = [
+  'html,body{margin:0;padding:0;background:transparent;color:var(--fg);}',
+  '.river-serif{font-family:"Source Serif 4","Georgia","Noto Serif",serif;}',
+  'body{font-family:Cantarell,"Inter","Segoe UI",-apple-system,BlinkMacSystemFont,"Noto Sans",sans-serif;',
+  '  font-size:calc(14.5px + var(--mobile-font-bump, 0px));line-height:1.5;padding:6px;}',
+  'a{color:var(--accent);text-decoration:none;cursor:pointer;} a:hover{text-decoration:underline;}',
+  'button,input,select{font:inherit;color:inherit;}',
+  '.river-empty{padding:50px 18px;text-align:center;color:var(--dim-fg);line-height:1.6;}',
+  '.river-dim{color:var(--dim-fg);}',
+  '.river-card{background:var(--view-bg);border:1px solid var(--card-border);border-radius:var(--radius-card);padding:10px 12px;margin:0 0 6px;}',
+  '.river-btn{background:var(--subtle-bg);border:0;border-radius:var(--radius-btn);padding:5px 10px;cursor:pointer;}',
+  '.river-btn:hover{background:var(--subtle-bg-hover);} .river-btn.active{background:var(--accent);color:var(--accent-fg);}',
+  '.river-input{box-sizing:border-box;width:100%;background:var(--view-bg);border:1px solid var(--card-border);border-radius:var(--radius-btn);padding:6px 9px;}',
+  '.river-input:focus{outline:none;border-color:var(--accent);}',
+  '::-webkit-scrollbar{width:9px;} ::-webkit-scrollbar-thumb{background:var(--scrollbar);border-radius:99px;}'
+].join('\n');
+
+// No network of any kind: only the inline script and styles below, and
+// images/fonts given as data: URLs.
+var MODULE_FRAME_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
+  "img-src data:; font-src data:; media-src 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; " +
+  "object-src 'none'; base-uri 'none'; form-action 'none'";
+
+// This page's own per-script font rules (.lang-hebrew etc.), so a module's
+// Hebrew or Syriac looks exactly like River's.
+var _moduleScriptFontCss = null;
+function moduleScriptFontCss(){
+  if (_moduleScriptFontCss !== null) return _moduleScriptFontCss;
+  var out = [];
+  Array.prototype.forEach.call(document.styleSheets, function(sheet){
+    var rules;
+    try { rules = sheet.cssRules; } catch (err){ return; }
+    Array.prototype.forEach.call(rules || [], function(r){
+      if (r.selectorText && /^\.lang-[a-z]+(\s*,\s*\.lang-[a-z]+)*$/.test(r.selectorText)) out.push(r.cssText);
+    });
+  });
+  return (_moduleScriptFontCss = out.join('\n'));
+}
+
+function escapeForInlineTag(src, tag){
+  return String(src).replace(new RegExp('</(' + tag + ')', 'gi'), '<\\/$1');
+}
+
+function buildModuleFrameDoc(ui){
+  return '<!doctype html><html><head><meta charset="utf-8">' +
+    '<meta http-equiv="Content-Security-Policy" content="' + MODULE_FRAME_CSP + '">' +
+    '<meta name="referrer" content="no-referrer">' +
+    '<style>' + escapeForInlineTag(ui.fonts || '', 'style') + '</style>' +
+    '<style>' + escapeForInlineTag(MODULE_FRAME_BASE_CSS + '\n' + moduleScriptFontCss(), 'style') + '</style>' +
+    '<style>' + escapeForInlineTag(ui.style || '', 'style') + '</style>' +
+    '</head><body><div id="root"></div>' +
+    '<script>window.__riverInitialTheme=' + escapeForInlineTag(JSON.stringify(moduleThemeSnapshot()), 'script') + ';' +
+      escapeForInlineTag(MODULE_FRAME_BRIDGE, 'script') + '<\/script>' +
+    '<script>' + escapeForInlineTag(ui.script, 'script') + '<\/script>' +
+    '<script>parent.postMessage({type:"ready"},"*");<\/script>' +
+    '</body></html>';
+}
+
+function getModuleUiCached(moduleId){
+  if (!moduleUiPromises[moduleId]){
+    moduleUiPromises[moduleId] = getModuleUi(moduleId).catch(function(err){ delete moduleUiPromises[moduleId]; throw err; });
+  }
+  return moduleUiPromises[moduleId];
+}
+
+function ensureModuleFrame(paneIndex, key){
+  var pane = panes[paneIndex];
+  if (pane.moduleFrames[key]) return pane.moduleFrames[key];
+  var entry = moduleRegistry.byKey[key];
+  var iframe = document.createElement('iframe');
+  // allow-scripts only: an opaque origin with no access to this page, its
+  // storage or cookies; no popups, forms, downloads, dialogs or navigation
+  // of the app.
+  iframe.setAttribute('sandbox', 'allow-scripts');
+  iframe.setAttribute('referrerpolicy', 'no-referrer');
+  iframe.setAttribute('allow', '');
+  iframe.className = 'module-frame';
+  iframe.title = entry.title;
+  var frame = { key: key, entry: entry, paneIndex: paneIndex, iframe: iframe, ready: false, loads: 0, doc: null };
+  pane.moduleFrames[key] = frame;
+  moduleHostElFor(pane).appendChild(iframe);
+  // The frame can't reach the network, but it could still navigate itself
+  // away from its own document. Electron blocks that outright (see main.js's
+  // will-frame-navigate); in a browser we put the module straight back.
+  iframe.addEventListener('load', function(){
+    frame.loads++;
+    if (frame.loads > 1 && frame.doc){
+      console.warn('Module ' + entry.moduleId + ' tried to navigate its frame; reloading it.');
+      frame.ready = false;
+      frame.loads = 0;
+      iframe.srcdoc = frame.doc;
+    }
+  });
+  getModuleUiCached(entry.moduleId).then(function(ui){
+    frame.doc = buildModuleFrameDoc(ui);
+    iframe.srcdoc = frame.doc;
+  }).catch(function(err){
+    frame.doc = null;
+    iframe.srcdoc = '<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;color:#888;padding:40px 18px;text-align:center">' +
+      'This module’s pane could not be loaded: ' + escapeHtml(err.message) + '</body>';
+  });
+  return frame;
+}
+
+function postToModuleFrame(frame, msg){
+  if (!frame.ready || !frame.iframe.contentWindow) return;
+  frame.iframe.contentWindow.postMessage(msg, '*');
+}
+
+function findModuleFrameBySource(source){
+  for (var i = 0; i < panes.length; i++){
+    var frames = panes[i].moduleFrames;
+    if (!frames) continue;
+    for (var key in frames){
+      if (frames[key].iframe.contentWindow === source) return frames[key];
+    }
+  }
+  return null;
+}
+
+// What a module is told about the passage in view: the same verse(s) the
+// Xrefs tab follows (a sole selected verse, else the open chapter), with the
+// USFM book code and the address converted to River's standard (English/MT)
+// numbering, so a module keyed on standard references gets the right verse
+// even when the pane shows an LXX- or Vulgate-numbered translation.
+async function moduleContextForPane(paneIndex, key){
+  var pane = panes[paneIndex];
+  var tid = currentTabTranslationId(paneIndex);
+  var t = xrefsTargetForPane(pane);
+  var target = null;
+  if (t){
+    var bookKey = t.bookKey;
+    var nt = isNtBookKey(bookKey);
+    var trad = nt ? PIVOT_VERSIFICATION : translationVersInfo(tid).ot;
+    var standard = { chapter: t.chapter, fromVerse: t.fromVerse, toVerse: t.toVerse, approximate: false };
+    if (trad !== PIVOT_VERSIFICATION){
+      var idx = versificationIndexFor(await ensureVersificationDiffs(bookKey));
+      if (t.filtered){
+        var r = convertVerse(idx, t.chapter, t.fromVerse, trad, PIVOT_VERSIFICATION);
+        standard = r ? { chapter: r.chapter, fromVerse: r.verse, toVerse: r.verseEnd || r.verse, approximate: !!r.approximate } : null;
+      } else {
+        var ch = convertChapter(idx, t.chapter, trad, PIVOT_VERSIFICATION);
+        standard = { chapter: ch, fromVerse: 1, toVerse: 999, approximate: ch !== t.chapter };
+      }
+    }
+    target = {
+      book: t.book, bookKey: bookKey, usfm: USFM_BY_BOOK[bookKey] || null,
+      chapter: t.chapter, fromVerse: t.fromVerse, toVerse: t.toVerse,
+      verseSelected: !!t.filtered, wholeChapter: t.fromVerse <= 1 && t.toVerse >= 999,
+      label: bookChapterLabel(t.book) + ' ' + t.chapter +
+        (t.fromVerse <= 1 && t.toVerse >= 999 ? '' : ':' + t.fromVerse + (t.toVerse > t.fromVerse ? (t.toVerse >= 999 ? 'ff.' : '\u2013' + t.toVerse) : '')),
+      versification: trad, standard: standard
+    };
+  }
+  var info = findTranslationInfo(tid);
+  return {
+    target: target,
+    translation: { id: tid, name: info ? (info.name || info.code || String(tid)) : String(tid), versification: info ? (info.versification || 'MT') : 'MT' },
+    state: (pane.moduleStates && pane.moduleStates[key] !== undefined) ? pane.moduleStates[key] : null,
+    mobile: isMobileLayout()
+  };
+}
+
+// Sends the current passage to the pane's visible module frame.
+function pushModuleContext(paneIndex){
+  var pane = panes[paneIndex];
+  var key = pane.sidebarMode;
+  if (!isModuleMode(key) || !pane.moduleFrames || !pane.moduleFrames[key]) return;
+  var frame = pane.moduleFrames[key];
+  var token = (frame.contextToken = (frame.contextToken || 0) + 1);
+  moduleContextForPane(paneIndex, key).then(function(ctx){
+    if (token !== frame.contextToken) return; // a newer one is on its way
+    postToModuleFrame(frame, { type: 'context', context: ctx });
+  }).catch(function(err){ console.error(err); });
+}
+
+function switchToModuleMode(paneIndex, key){
+  var entry = moduleRegistry.byKey[key];
+  if (!entry){ switchSidebarMode(paneIndex, 'search'); return; }
+  openSearchSidebar(paneIndex);
+  setSidebarMode(paneIndex, key);
+  pushModuleContext(paneIndex);
+}
+
+// Module-supplied Bible references are in standard numbering unless the
+// module says otherwise; convert to the pane's own before opening.
+async function moduleRefForPane(refText, paneIndex){
+  var parsed = parseReferenceList(refText);
+  if (!parsed.refs.length || parsed.refs.length > 1) return refText;
+  var r = parsed.refs[0];
+  if (!r.bookKey || isNtBookKey(r.bookKey)) return refText;
+  var trad = translationVersInfo(currentTabTranslationId(paneIndex)).ot;
+  if (trad === PIVOT_VERSIFICATION) return refText;
+  var idx = versificationIndexFor(await ensureVersificationDiffs(r.bookKey));
+  var v = r.startKey % 1000;
+  if (v === 1 && r.endKey % 1000 === 999){      // a whole chapter
+    if (r.chapterEnd !== r.chapterStart) return refText;
+    return bookChapterLabel(r.book) + ' ' + convertChapter(idx, r.chapterStart, PIVOT_VERSIFICATION, trad);
+  }
+  var c = convertVerse(idx, r.chapterStart, v, PIVOT_VERSIFICATION, trad);
+  if (!c) return refText;
+  var out = bookChapterLabel(r.book) + ' ' + c.chapter + ':' + c.verse;
+  var last = c.verseEnd || c.verse;           // one standard verse can be two here (22:1 -> LXX 21:1-2)
+  var vEnd = r.endKey % 1000;
+  if (r.chapterEnd === r.chapterStart && vEnd > v){
+    var e = convertVerse(idx, r.chapterStart, vEnd, PIVOT_VERSIFICATION, trad);
+    if (e && e.chapter === c.chapter) last = Math.max(last, e.verseEnd || e.verse);
+  }
+  if (last > c.verse) out += '-' + last;
+  return out;
+}
+
+var MODULE_STATE_MAX_CHARS = 200000;
+
+window.addEventListener('message', async function(e){
+  var frame = findModuleFrameBySource(e.source);
+  if (!frame) return;               // not one of ours
+  var m = e.data;
+  if (!m || typeof m !== 'object' || typeof m.type !== 'string') return;
+  var paneIndex = frame.paneIndex;
+  var pane = panes[paneIndex];
+  var entry = frame.entry;
+
+  if (m.type === 'ready'){
+    frame.ready = true;
+    postToModuleFrame(frame, { type: 'theme', theme: moduleThemeSnapshot() });
+    if (pane.sidebarMode === frame.key) pushModuleContext(paneIndex);
+    return;
+  }
+  if (m.type === 'call'){
+    var reply = { type: 'result', id: m.id };
+    try {
+      if (typeof m.op !== 'string') throw new Error('bad operation');
+      reply.result = await callModule(entry.moduleId, m.op, m.args);   // always this frame's own module
+    } catch (err){
+      reply.error = err.message || String(err);
+    }
+    postToModuleFrame(frame, reply);
+    return;
+  }
+  if (m.type === 'openReference'){
+    if (typeof m.ref !== 'string' || !m.ref.trim() || m.ref.length > 200) return;
+    var ref = m.standard === false ? m.ref : await moduleRefForPane(m.ref, paneIndex);
+    if (m.newTab === false){
+      pane.refInputEl.value = ref;
+      updateClearBtn(paneIndex);
+      if (isMobileLayout()) autoCloseSearchSidebar(paneIndex);
+      doSearch(paneIndex, { keepSidebar: true });
+    } else {
+      if (isMobileLayout()){
+        var activeTab = getTab(pane.tabId);
+        if (activeTab) activeTab.reopenSidebarOnMobile = true;
+        autoCloseSearchSidebar(paneIndex);
+      }
+      openReferenceInNewTab(ref, paneIndex, currentTabTranslationId(paneIndex));
+    }
+    return;
+  }
+  if (m.type === 'openExternal'){
+    var url;
+    try { url = new URL(m.url); } catch (err){ return; }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+    if (window.electronAPI) window.electronAPI.openExternal(url.href);
+    else window.open(url.href, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  if (m.type === 'setState'){
+    var json;
+    try { json = JSON.stringify(m.state); } catch (err){ return; }
+    if (json === undefined || json.length > MODULE_STATE_MAX_CHARS) return;
+    if (!pane.moduleStates) pane.moduleStates = {};
+    pane.moduleStates[frame.key] = JSON.parse(json);
+    return;
+  }
+  if (m.type === 'setTitle'){
+    if (pane.sidebarMode === frame.key && typeof m.title === 'string'){
+      pane.sidebarTitleEl.textContent = m.title.slice(0, 80) || entry.title;
+    }
+    return;
+  }
+});
 
 // mode === 'xrefs' shares the tab-switch entry point above but derives
 // its target from the reading pane's own state rather than a remembered
@@ -9850,7 +10455,7 @@ async function renderTabIntoPane(tabId, paneIndex){
     }
     var summary = renderPaneContent(tab.refs, pane, tab);
     // A fresh render wipes the verse selection, which a restored Xrefs sidebar is keyed on.
-    if (restoredSelection && Object.keys(restoredSelection).length && pane.sidebarMode === 'xrefs' && !tab.compareMode){
+    if (restoredSelection && Object.keys(restoredSelection).length && (pane.sidebarMode === 'xrefs' || isModuleMode(pane.sidebarMode)) && !tab.compareMode){
       pane.selectedVerses = Object.assign({}, restoredSelection);
       updateVerseSelectionUI(pane);
     }
@@ -9874,6 +10479,8 @@ async function renderTabIntoPane(tabId, paneIndex){
   // would pop it back open (switchToXrefsMode -> openXrefsSidebar always opens it). Reopening the
   // Cross References tab later re-derives its target from the current selection anyway.
   if (pane.sidebarMode === 'xrefs' && pane.searchSidebarOpen) switchToXrefsMode(paneIndex);
+  // A module pane follows along the same way; it only needs telling (no fetch here).
+  if (isModuleMode(pane.sidebarMode)) pushModuleContext(paneIndex);
 
   // See the sidebarBodyEl verse-link handler above: a tab that closed its
   // sidebar to navigate away (on mobile only) gets it back automatically
@@ -11071,6 +11678,7 @@ async function applyNavRef(ref, pane, tab){
   // (see its comment above); without it, the sidebar keeps showing the
   // previous chapter's cross-references until something else refreshes it.
   if (pane.sidebarMode === 'xrefs' && pane.searchSidebarOpen) switchToXrefsMode(pane.index);
+  if (isModuleMode(pane.sidebarMode)) pushModuleContext(pane.index);
 }
 
 function updateNavButtons(paneIndex){
@@ -11306,6 +11914,7 @@ function handleVerseNumberClick(e, pane, vnumEl){
   // stale data for whatever was selected before.
   // Not when the sidebar has been closed — see the same check in renderTabIntoPane.
   if (pane.sidebarMode === 'xrefs' && pane.searchSidebarOpen) switchToXrefsMode(pane.index);
+  if (isModuleMode(pane.sidebarMode)) pushModuleContext(pane.index);
 }
 
 /* Long-press a verse number (touch) = Ctrl-click on desktop: toggles that verse into or out of the
@@ -11949,7 +12558,7 @@ function positionMenuPopover(){
 menuBtn.addEventListener('click', function(e){ e.stopPropagation(); toggleMenuPopover(); });
 
 
-function applyFontScale(){ document.documentElement.style.setProperty('--text-scale', state.fontScale.toFixed(2)); }
+function applyFontScale(){ document.documentElement.style.setProperty('--text-scale', state.fontScale.toFixed(2)); pushModuleTheme(); }
 function incFontScale(){ state.fontScale = Math.min(1.6, state.fontScale + 0.1); applyFontScale(); scheduleSaveSettings(); }
 function decFontScale(){ state.fontScale = Math.max(0.75, state.fontScale - 0.1); applyFontScale(); scheduleSaveSettings(); }
 fontIncMenu.addEventListener('click', incFontScale);
@@ -11962,6 +12571,7 @@ fontDecMenu.addEventListener('click', decFontScale);
 // these through the same code, with the same result either way.
 function setDarkMode(isDark){
   document.documentElement.classList.toggle('dark', isDark);
+  pushModuleTheme();
   setSwitch(darkSwitch, isDark);
   setSwitch(settingsDarkSwitch, isDark);
   scheduleSaveSettings();
@@ -12245,7 +12855,9 @@ function openSettingsOverlay(){
   hideMenuPopover();
   syncCopySettingSwitches();
   renderTranslationGroupsSettings();
+  renderModulesSettings();
   settingsOverlay.hidden = false;
+  refreshModules([]);   // statuses may have changed since (a module started, failed or was restarted)
 }
 function closeSettingsOverlay(){ settingsOverlay.hidden = true; }
 settingsMenuItem.addEventListener('click', openSettingsOverlay);
@@ -12310,6 +12922,223 @@ syncShareDomainSetting();
 
 // Settings ▸ Updates (Electron only; main.js reads updateMode/updateUrl back out of settings.json,
 // and the "Check Now" button hands it the live values so it works before the debounced save lands).
+// ---- Settings ▸ Modules ----
+// Lists every module River found, working or not. On the desktop it also
+// installs (from an https address or a .tar.gz file), updates, removes and
+// switches modules on and off — module-host.js does the work in the main
+// process. On the website the list is read-only apart from hiding a pane.
+var settingsModulesList = document.getElementById('settingsModulesList');
+var settingsModulesHint = document.getElementById('settingsModulesHint');
+var settingsModulesInstall = document.getElementById('settingsModulesInstall');
+var settingsModuleUrlInput = document.getElementById('settingsModuleUrlInput');
+var settingsModuleStatus = document.getElementById('settingsModuleStatus');
+var canManageModules = !!(window.electronAPI && window.electronAPI.installModuleFromUrl);
+var moduleCardNotes = {};          // id -> { text, error } shown on that module's card
+var moduleRemoveArmed = null;      // id whose Remove button is waiting for a second click
+var moduleBusy = false;
+
+function moduleSourceLabel(m){
+  if (m.source === 'user') return 'Installed';
+  if (m.source === 'dev') return 'Development';
+  return 'Built in';
+}
+function moduleInstallLabel(m){
+  var r = m.install;
+  if (!r) return '';
+  var from = r.source === 'url' ? r.url : (r.file || 'a file');
+  var when = r.installedAt ? new Date(r.installedAt).toLocaleDateString() : '';
+  return 'From ' + from + (when ? ' on ' + when : '') + (r.verified ? ' · checksum verified' : ' · no checksum was published to verify it');
+}
+
+function renderModulesSettings(){
+  var list = (moduleRegistry.all || []).slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+  settingsModulesHint.textContent = canManageModules
+    ? 'Add-ons such as the Church Fathers. Each runs in a sandbox with no access to your files or the internet, and adds a tab to the sidebar.'
+    : 'Add-ons this site offers, such as the Church Fathers. Switch one off to hide its sidebar tab on this device.';
+  settingsModulesInstall.hidden = !canManageModules;
+  if (!list.length){
+    settingsModulesList.innerHTML = '<div class="modules-empty">' +
+      (canManageModules ? 'No modules installed yet.' : 'This site has no modules.') + '</div>';
+    return;
+  }
+  settingsModulesList.innerHTML = list.map(function(m){
+    var hidden = m.id && state.disabledModules.indexOf(m.id) >= 0;
+    var on = m.status !== 'disabled' && !hidden && m.status !== 'failed';
+    var note = moduleCardNotes[m.id || m.name];
+    var h = '<div class="module-card' + (on ? '' : ' is-off') + '" data-module-id="' + escapeHtml(m.id || '') + '">';
+    h += '<div class="module-card-head"><div class="module-card-title">' +
+      '<span class="module-card-name">' + escapeHtml(m.name || m.id) + '</span>' +
+      (m.version ? '<span class="module-card-version">' + escapeHtml(m.version) + '</span>' : '') +
+      '<span class="module-card-badge">' + moduleSourceLabel(m) + '</span></div>';
+    // On the desktop a failed module can be switched back on, which restarts it.
+    if (m.id && !m.broken && (canManageModules || m.status !== 'failed')){
+      h += '<span class="switch' + (on ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + on + '" ' +
+        'aria-label="' + escapeHtml((m.name || m.id) + (on ? ' is on' : ' is off')) + '" data-module-toggle="' + escapeHtml(m.id) + '"><span class="switch-knob"></span></span>';
+    }
+    h += '</div>';
+    if (m.description) h += '<div class="module-card-desc">' + escapeHtml(m.description) + '</div>';
+    if (m.status === 'failed') h += '<div class="module-card-error">' + (m.broken ? 'Could not read this module folder: ' : 'Not working: ') + escapeHtml(m.error || 'unknown problem') + '</div>';
+    else if (m.status === 'starting') h += '<div class="module-card-note">Starting…</div>';
+    var meta = [];
+    if (m.license) meta.push('License: ' + escapeHtml(m.license));
+    if (m.homepage) meta.push('<a href="' + escapeHtml(m.homepage) + '" data-module-link="1">Website</a>');
+    if (m.install) meta.push(escapeHtml(moduleInstallLabel(m)));
+    if (meta.length) h += '<div class="module-card-meta">' + meta.join(' · ') + '</div>';
+    if (note) h += '<div class="' + (note.error ? 'module-card-error' : 'module-card-note') + '">' + escapeHtml(note.text) + '</div>';
+    h += '<div class="module-card-actions">';
+    if (canManageModules && m.id){
+      if (m.install && m.install.source === 'url'){
+        h += '<button type="button" class="btn flat" data-module-action="check">Check for Update</button>';
+        if (note && note.updateAvailable) h += '<button type="button" class="btn flat" data-module-action="update">Update</button>';
+      }
+      if (m.removable){
+        h += '<button type="button" class="btn flat danger" data-module-action="remove">' +
+          (moduleRemoveArmed === m.id ? 'Click Again to Remove' : 'Remove') + '</button>';
+      }
+    }
+    h += '</div></div>';
+    return h;
+  }).join('');
+}
+
+function setModuleStatus(text, isError){
+  settingsModuleStatus.textContent = text || '';
+  settingsModuleStatus.classList.toggle('is-error', !!isError);
+}
+function formatMB(bytes){ return (bytes / 1048576).toFixed(bytes >= 10485760 ? 0 : 1) + ' MB'; }
+function describeInstallProgress(p){
+  if (p.stage === 'checking') return 'Checking…';
+  if (p.stage === 'downloading') return 'Downloading' + (p.bytes ? ' ' + formatMB(p.bytes) + (p.total ? ' of ' + formatMB(p.total) : '') : '') + '…';
+  if (p.stage === 'unpacking') return 'Unpacking…';
+  if (p.stage === 'testing') return 'Starting the module to check it works…';
+  if (p.stage === 'installing') return 'Installing…';
+  return '';
+}
+
+// Runs one install/update/remove at a time, with progress in the status line.
+async function runModuleJob(label, job, onDone){
+  if (moduleBusy) return;
+  moduleBusy = true;
+  setModuleStatus(label);
+  var off = window.electronAPI.onModuleProgress(function(p){ var t = describeInstallProgress(p); if (t) setModuleStatus(t); });
+  try {
+    var result = await job();
+    if (result && result.canceled){ setModuleStatus(''); return; }
+    var changed = onDone(result) || [];
+    await refreshModules(changed);
+  } catch (err){
+    setModuleStatus(err.message || String(err), true);
+  } finally {
+    off();
+    moduleBusy = false;
+  }
+}
+
+function installedMessage(r){
+  var name = r.name || r.id;
+  var v = r.version ? ' ' + r.version : '';
+  var text;
+  if (r.previousVersion === null || r.previousVersion === undefined) text = 'Installed ' + name + v + '.';
+  else if (r.replacedBuiltIn) text = 'Installed ' + name + v + '. It is used instead of the built-in copy until you remove it.';
+  else if (r.previousVersion === r.version) text = 'Reinstalled ' + name + v + '.';
+  else text = 'Updated ' + name + (r.previousVersion ? ' from ' + r.previousVersion : '') + ' to ' + (r.version || 'the new version') + '.';
+  if (!r.verified) text += ' No checksum was published with it, so it could not be verified.';
+  return text;
+}
+
+if (canManageModules){
+  document.getElementById('settingsModuleUrlBtn').addEventListener('click', function(){
+    var url = settingsModuleUrlInput.value.trim();
+    if (!url){ settingsModuleUrlInput.focus(); return; }
+    runModuleJob('Checking…', function(){ return window.electronAPI.installModuleFromUrl(url); }, function(r){
+      settingsModuleUrlInput.value = '';
+      setModuleStatus(installedMessage(r));
+      delete moduleCardNotes[r.id];
+      return [r.id];
+    });
+  });
+  settingsModuleUrlInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ e.preventDefault(); document.getElementById('settingsModuleUrlBtn').click(); }
+  });
+  document.getElementById('settingsModuleFileBtn').addEventListener('click', function(){
+    runModuleJob('', function(){ return window.electronAPI.installModuleFromFile(); }, function(r){
+      setModuleStatus(installedMessage(r));
+      delete moduleCardNotes[r.id];
+      return [r.id];
+    });
+  });
+  document.getElementById('settingsModuleFolderBtn').addEventListener('click', function(){
+    window.electronAPI.openModulesFolder().catch(function(err){ setModuleStatus(err.message, true); });
+  });
+}
+
+function toggleModuleFromSettings(id){
+  var m = moduleRegistry.modules[id];
+  if (!m) return;
+  var nowOn = !(m.status !== 'disabled' && m.status !== 'failed' && state.disabledModules.indexOf(id) < 0);
+  state.disabledModules = state.disabledModules.filter(function(x){ return x !== id; });
+  if (!nowOn) state.disabledModules.push(id);
+  scheduleSaveSettings();
+  var job = (window.electronAPI && window.electronAPI.setModuleEnabled)
+    ? window.electronAPI.setModuleEnabled(id, nowOn) : Promise.resolve();
+  job.catch(function(err){ moduleCardNotes[id] = { text: err.message, error: true }; })
+     .then(function(){ return refreshModules(nowOn ? [id] : []); });
+}
+
+settingsModulesList.addEventListener('click', function(e){
+  var link = e.target.closest('a[data-module-link]');
+  if (link){
+    e.preventDefault();
+    if (window.electronAPI) window.electronAPI.openExternal(link.href);
+    else window.open(link.href, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  var toggle = e.target.closest('[data-module-toggle]');
+  if (toggle){ toggleModuleFromSettings(toggle.getAttribute('data-module-toggle')); return; }
+  var btn = e.target.closest('[data-module-action]');
+  if (!btn || !canManageModules) return;
+  var id = btn.closest('[data-module-id]').getAttribute('data-module-id');
+  var action = btn.getAttribute('data-module-action');
+  var m = moduleRegistry.modules[id] || {};
+  if (action === 'remove'){
+    if (moduleRemoveArmed !== id){
+      moduleRemoveArmed = id;
+      renderModulesSettings();
+      setTimeout(function(){ if (moduleRemoveArmed === id){ moduleRemoveArmed = null; renderModulesSettings(); } }, 4000);
+      return;
+    }
+    moduleRemoveArmed = null;
+    runModuleJob('Removing ' + (m.name || id) + '…', function(){ return window.electronAPI.removeModule(id); }, function(){
+      setModuleStatus('Removed ' + (m.name || id) + '.');
+      delete moduleCardNotes[id];
+      state.disabledModules = state.disabledModules.filter(function(x){ return x !== id; });
+      scheduleSaveSettings();
+      return [id];
+    });
+  } else if (action === 'check'){
+    moduleCardNotes[id] = { text: 'Checking…' };
+    renderModulesSettings();
+    window.electronAPI.checkModuleUpdate(id).then(function(r){
+      moduleCardNotes[id] = r.status === 'current' ? { text: 'You have the latest version.' }
+        : r.status === 'available' ? { text: 'A new version is available.', updateAvailable: true }
+        : { text: 'Can’t tell without downloading it again (' + (r.reason || 'no checksum published') + ').', updateAvailable: true };
+    }, function(err){
+      moduleCardNotes[id] = { text: err.message, error: true };
+    }).then(renderModulesSettings);
+  } else if (action === 'update'){
+    runModuleJob('Checking…', function(){ return window.electronAPI.updateModule(id); }, function(r){
+      if (r.unchanged){ setModuleStatus((m.name || id) + ' is already up to date.'); moduleCardNotes[id] = { text: 'You have the latest version.' }; return []; }
+      setModuleStatus(installedMessage(r));
+      delete moduleCardNotes[id];
+      return [id];
+    });
+  }
+});
+settingsModulesList.addEventListener('keydown', function(e){
+  var toggle = e.target.closest('[data-module-toggle]');
+  if (toggle && (e.key === ' ' || e.key === 'Enter')){ e.preventDefault(); toggleModuleFromSettings(toggle.getAttribute('data-module-toggle')); }
+});
+
 var settingsUpdatesSection = document.getElementById('settingsUpdatesSection');
 var settingsUpdateModeGroup = document.getElementById('settingsUpdateModeGroup');
 var settingsUpdateUrlRow = document.getElementById('settingsUpdateUrlRow');
@@ -12430,6 +13259,8 @@ function applySettingsBlob(data, opts){
   syncShareDomainSetting();
   state.updateMode = normalizeUpdateMode(data.updateMode);
   state.updateUrl = typeof data.updateUrl === 'string' ? data.updateUrl.trim() : '';
+  state.disabledModules = normalizeModuleIdList(data.disabledModules);
+  applyDisabledModulesChange();
   syncUpdateSettings();
 
   // translationGroups: null (or absent) means "use whatever's already in
@@ -12816,6 +13647,7 @@ function buildSettingsPayload(){
     shareDomain: state.shareDomain,
     updateMode: state.updateMode,
     updateUrl: state.updateUrl,
+    disabledModules: state.disabledModules.slice(),
     // Groups are stored as {id, name, translationCodes} — translationIds
     // is intentionally omitted here (contrast state.translationGroups,
     // the in-memory shape used everywhere else in the app) so a saved
@@ -12968,6 +13800,7 @@ function restoreSession(session){
     if (!translations.length) throw new Error('bible.sqlite has no translations in it yet — run build_db.py first.');
     state.translations = translations;
     state.loaded = true;
+    var moduleListPromise = fetchModuleList();   // fetched now, applied once the saved settings (disabledModules) are in
 
     var saved = await settingsPromise;
     if (saved){
@@ -12997,6 +13830,7 @@ function restoreSession(session){
       syncShareDomainSetting();
       state.updateMode = normalizeUpdateMode(saved.updateMode);
       state.updateUrl = typeof saved.updateUrl === 'string' ? saved.updateUrl.trim() : '';
+      state.disabledModules = normalizeModuleIdList(saved.disabledModules);
       syncUpdateSettings();
       if (Array.isArray(saved.translationGroups)){
         // translationGroups entries can carry translationCodes (portable
@@ -13028,6 +13862,9 @@ function restoreSession(session){
       if (codeMatch) savedDefaultId = codeMatch.id;
     }
     state.activeTranslationId = savedDefaultId || translations[0].id;
+
+    // Before the session restore, so a tab left on a module pane comes back on it.
+    await loadModuleRegistry(moduleListPromise);
 
     // Nothing saved yet (first run, or a settings file from before this
     // feature existed) — classify translations into the three default

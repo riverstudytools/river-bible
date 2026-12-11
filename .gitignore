@@ -5,3 +5,7 @@ bible.sqlite-shm
 out/
 import/sources/kaikki.org-dictionary-AncientGreek.jsonl
 .build-cache/
+
+# Add-on modules installed locally (see modules/README.md)
+modules/*
+!modules/README.md

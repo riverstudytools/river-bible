@@ -7,11 +7,13 @@
 // between the two transports, and no SQL string ever crosses the IPC
 // boundary in either direction.
 
-const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell, dialog, utilityProcess, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
 const { createQueries } = require('./db-queries');
+const { createModuleHost } = require('./module-host');
+const { fontFaceCss } = require('./app-fonts');
 const updater = require('./updater');
 const { installDesktopIntegration } = require('./desktop-integration');
 
@@ -26,6 +28,57 @@ if (process.env.APPIMAGE || process.env.APPDIR) {
 
 let db;
 let queries;
+let moduleHostReady = Promise.resolve(null);
+
+/* Add-on modules (see module-host.js and modules/README.md). The user
+   installs them (Settings ▸ Modules) into ~/.config/river-bible/modules; a
+   build can also ship some in resources/modules, and a dev checkout reads
+   ./modules. The first folder holding a given module id wins, so an
+   installed module overrides a bundled one. Each enabled module runs in a
+   utilityProcess of its own, inside module-sandbox.js's sandbox — never in
+   this process. */
+function userModulesDir() {
+  return path.join(app.getPath('userData'), 'modules');
+}
+function startModules(settings) {
+  const bundled = app.isPackaged
+    ? { dir: path.join(process.resourcesPath, 'modules'), source: 'bundled', removable: false }
+    : { dir: path.join(__dirname, 'modules'), source: 'dev', removable: false };
+  moduleHostReady = createModuleHost({
+    userDir: userModulesDir(),
+    dirs: [bundled],
+    disabled: (settings && Array.isArray(settings.disabledModules)) ? settings.disabledModules : [],
+    fetch: (url, init) => net.fetch(url, init),     // follows the system's proxy settings
+    spawn: (script, id) => {
+      const p = utilityProcess.fork(script, [], { serviceName: 'River module: ' + id, stdio: 'inherit' });
+      return {
+        postMessage: (m) => p.postMessage(m),
+        onMessage: (fn) => p.on('message', fn),
+        onExit: (fn) => p.once('exit', fn),
+        kill: () => p.kill(),
+      };
+    },
+  }).catch((err) => { console.error('Modules disabled:', err); return null; });
+}
+
+// Module IPC answers { ok, value } or { ok: false, error, statusCode } rather
+// than throwing, so the renderer sees the module's own message instead of
+// Electron's "Error invoking remote method…" wrapper (preload.js unwraps it).
+function moduleHandler(fn) {
+  return async (event, ...args) => {
+    try {
+      const host = await moduleHostReady;
+      if (!host) throw Object.assign(new Error('modules are disabled'), { statusCode: 503 });
+      return { ok: true, value: await fn(host, event, ...args) };
+    } catch (err) {
+      return { ok: false, error: err.message, statusCode: err.statusCode || 500 };
+    }
+  };
+}
+// Install progress goes to the window that asked, as 'module:progress' events.
+function progressTo(event) {
+  return (p) => { if (!event.sender.isDestroyed()) event.sender.send('module:progress', p); };
+}
 
 function getDbPath() {
   if (!app.isPackaged) {
@@ -156,6 +209,33 @@ function registerIpcHandlers() {
   ipcMain.handle('db:getVersificationLinks', (event, bookKey) => queries.getVersificationLinks(bookKey));
   ipcMain.handle('db:getCrossReferences', (event, translationId, bookKey, chapter, fromVerse, toVerse) => queries.getCrossReferences(translationId, bookKey, chapter, fromVerse, toVerse));
   ipcMain.handle('db:searchLexicon', (event, query) => queries.searchLexicon(query));
+  ipcMain.handle('module:list', moduleHandler((host) => host.list()));
+  ipcMain.handle('module:getUi', moduleHandler((host, event, id) => ({ ...host.getUi(id), fonts: fontFaceCss(__dirname) })));   // River's fonts, inlined — see app-fonts.js
+  ipcMain.handle('module:call', moduleHandler((host, event, id, op, args) => host.call(id, op, args)));
+  ipcMain.handle('module:setEnabled', moduleHandler((host, event, id, enabled) => host.setEnabled(String(id), !!enabled)));
+  ipcMain.handle('module:reload', moduleHandler((host) => host.reload()));
+  ipcMain.handle('module:installUrl', moduleHandler((host, event, url, sha256) =>
+    host.install({ url: String(url || ''), sha256: sha256 ? String(sha256) : undefined }, progressTo(event))));
+  // The file is picked here, in a native dialog, rather than passed in by path.
+  ipcMain.handle('module:installFile', moduleHandler(async (host, event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const pick = await dialog.showOpenDialog(win, {
+      title: 'Install a River Module',
+      buttonLabel: 'Install',
+      properties: ['openFile'],
+      filters: [{ name: 'River module package', extensions: ['gz', 'tgz'] }],
+    });
+    if (pick.canceled || !pick.filePaths.length) return { canceled: true };
+    return host.install({ file: pick.filePaths[0] }, progressTo(event));
+  }));
+  ipcMain.handle('module:checkUpdate', moduleHandler((host, event, id) => host.checkUpdate(String(id))));
+  ipcMain.handle('module:update', moduleHandler((host, event, id) => host.update(String(id), progressTo(event))));
+  ipcMain.handle('module:remove', moduleHandler((host, event, id) => host.remove(String(id))));
+  ipcMain.handle('module:openFolder', moduleHandler(async () => {
+    fs.mkdirSync(userModulesDir(), { recursive: true });
+    const err = await shell.openPath(userModulesDir());
+    if (err) throw new Error(err);
+  }));
   ipcMain.handle('db:getWordOccurrencesByQuery', (event, query, translationId) => queries.getWordOccurrencesByQuery(query, translationId));
   
   // The renderer is the source of truth for what the settings object
@@ -256,6 +336,12 @@ function createWindow(settings, openTabPayload) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };
+  });
+  // Add-on module panes are sandboxed iframes built from srcdoc (see
+  // index.html's ADD-ON MODULE PANES). Their CSP already blocks network
+  // requests; this also stops one navigating its own frame to a web page.
+  win.webContents.on('will-frame-navigate', (details) => {
+    if (!details.isMainFrame && details.url !== 'about:srcdoc') details.preventDefault();
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate(win, settings)));
 
@@ -430,6 +516,7 @@ function buildMenuTemplate(win, settings) {
 
 app.whenReady().then(() => {
   openDatabase();
+  startModules(loadSettingsSync());   // its disabledModules list
   registerIpcHandlers();
   // Read once, synchronously, before the window/menu are built — see
   // the settings section above for why. The renderer will separately
@@ -452,4 +539,5 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   if (db) db.close();
+  moduleHostReady.then((host) => host && host.close());
 });
