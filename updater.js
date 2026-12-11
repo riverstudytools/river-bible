@@ -69,6 +69,16 @@ function getUpdater() {
   if (autoUpdater) return autoUpdater;
   // Required lazily so a dev run (or a build without the module) never pays for it.
   ({ autoUpdater } = require('electron-updater'));
+  // Downloading an update reads resources/app-update.yml for the name of its cache folder. build.sh
+  // writes that file; AppImages built before it did (1.3.0 and earlier) don't have it, and the
+  // download then fails with ENOENT. Without the file, give electron-updater the same settings here.
+  const fs = require('fs');
+  const path = require('path');
+  if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
+    autoUpdater.configOnDisk = {
+      value: Promise.resolve({ provider: 'github', owner: DEFAULT_OWNER, repo: DEFAULT_REPO, updaterCacheDirName: 'river-bible-updater' }),
+    };
+  }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true; // "Later" still installs on the next quit
   autoUpdater.allowPrerelease = false;

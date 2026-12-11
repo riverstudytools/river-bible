@@ -213,6 +213,14 @@ mv "$PKG_DIR" "$APPDIR"   # same filesystem: instant, no copy
 step "moved $PKG_DIR -> $APPDIR"
 step "copying bible.sqlite ($(du -h bible.sqlite | cut -f1)) into the app's resources/"
 node build-progress.js copy bible.sqlite "$APPDIR/resources/bible.sqlite"
+# electron-updater reads resources/app-update.yml when it downloads an update (for its cache folder's
+# name), even though updater.js sets the feed itself. electron-builder would write it; we don't use that.
+cat > "$APPDIR/resources/app-update.yml" <<EOF
+provider: github
+owner: ${REPO%%/*}
+repo: ${REPO#*/}
+updaterCacheDirName: $APP_ID-updater
+EOF
 # AppImage mounts are nosuid, so Chromium's setuid helper can never work there; if it is present,
 # Chromium aborts with "The SUID sandbox helper binary was found, but is not configured correctly".
 # forge.config.js removes it; this is a safety net so a packager change can't ship it again.
