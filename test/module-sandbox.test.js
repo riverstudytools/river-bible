@@ -142,3 +142,19 @@ test('module errors carry their status; unknown ops are 404', () => {
   assert.throws(() => call('__proto__'), (e) => e.statusCode === 400);
   assert.throws(() => call('hello', { big: 'x'.repeat(70000) }), (e) => e.statusCode === 400);
 });
+
+test('the manifest\'s document and search contributions reach River, checked', () => {
+  const { describeManifest } = require('../module-sandbox');
+  const base = { id: 'mod', name: 'Mod', riverApi: 1 };
+  const d = describeManifest({ ...base, contributes: {
+    documents: { op: 'document', label: 'Church Fathers', references: 1, extra: 'dropped' },
+    search: { op: 'searchDocuments', label: 'A label much longer than any filter button has room for' },
+  } });
+  assert.deepStrictEqual(d.contributes.documents, { op: 'document', label: 'Church Fathers', references: true });
+  assert.deepStrictEqual(d.contributes.search, { op: 'searchDocuments', label: 'A label much lon' });
+  // An op name River could never call is left out, along with its contribution.
+  const bad = describeManifest({ ...base, contributes: { documents: { op: '../x' }, search: { op: 42 } } });
+  assert.equal(bad.contributes.documents, undefined);
+  assert.equal(bad.contributes.search, undefined);
+  assert.deepStrictEqual(describeManifest(base).contributes, { sidebarPanes: [] });
+});

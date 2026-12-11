@@ -453,6 +453,25 @@ function sanitizeContributes(c) {
       title: String(p.title || p.label || p.id).slice(0, 60),
     });
   }
+  // Documents River reads in its own reader tabs: `op` returns one, given
+  // a reference; with `references`, River also offers it what's typed into
+  // the address bar that isn't a Bible reference.
+  const d = c && c.documents;
+  if (d && typeof d === 'object' && OP_RE.test(String(d.op))) {
+    out.documents = {
+      op: String(d.op),
+      label: String(d.label || d.op).slice(0, 40),
+      references: !!d.references,
+    };
+  }
+  // Full-text search River runs alongside its own, with a filter button of its own.
+  const s = c && c.search;
+  if (s && typeof s === 'object' && OP_RE.test(String(s.op))) {
+    out.search = {
+      op: String(s.op),
+      label: String(s.label || s.op).slice(0, 16),
+    };
+  }
   return out;
 }
 

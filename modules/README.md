@@ -76,7 +76,9 @@ modules/fathers/
   "databases": { "main": "fathers.sqlite" },
   "limits": { "memoryMB": 256 },
   "contributes": {
-    "sidebarPanes": [ { "id": "fathers", "label": "Fathers", "title": "Church Fathers" } ]
+    "sidebarPanes": [ { "id": "fathers", "label": "Fathers", "title": "Church Fathers" } ],
+    "documents": { "op": "document", "label": "Church Fathers", "references": true },
+    "search": { "op": "searchDocuments", "label": "Fathers" }
   }
 }
 ```
@@ -85,6 +87,8 @@ modules/fathers/
 - `riverApi`: must be `1`. A River that doesn't support the version skips the module.
 - `server`, `ui`, `style`, `databases`: all optional, all paths inside the module folder. A module can be data plus UI, or server code with no UI.
 - `contributes.sidebarPanes`: up to four sidebar tabs. `label` is the tab text and `title` is the sidebar heading.
+- `contributes.documents`: texts River shows in its own reader tabs (see [Documents](#documents)). `op` is the server op that returns one; `label` names the module's texts in messages. With `"references": true`, River offers the module what's typed into the address bar that isn't a Bible reference.
+- `contributes.search`: a server op River runs alongside its own search (see [Search](#search)). `label` is the filter button's text, at most 16 characters.
 
 ## Server code
 
@@ -141,3 +145,50 @@ river.setTitle('…');                             // the sidebar heading
 A module keyed on standard references should use `target.standard`. `river.openReference()` takes standard numbering too, and River converts it for the open translation. Pass `{ standard: false }` if the reference is already in that translation's numbering.
 
 In the pane, `<a data-ref="John 3:16">` opens a Bible reference and `<a href="https://…">` opens the system browser.
+
+## Documents
+
+A module with `contributes.documents` can show its texts in River's reader, in ordinary tabs, instead of only in its pane. River draws them itself, from plain text, so they look like River and no module markup reaches the page.
+
+River calls the op with `{ ref }` and expects a document back:
+
+- **From the address bar** (with `"references": true`), `ref` is what was typed and `typed` is `true`. River asks only when the text isn't a Bible reference. Return `null` if it isn't one of your references either; River then carries on (a search, usually). Throw if it is yours but can't be found (`AH 3.99.1`): the message is shown, and nothing else happens.
+- **From a link** in one of your documents, a search result, a saved tab, Back/Forward or a Share link, `ref` is a reference your op returned earlier.
+
+```js
+{
+  ref: 'anf01/ix.iv.iv#ix.iv.iv-p2',   // reopens this document as it is now: River saves it with the tab
+  title: 'Irenæus, Against Heresies 3.3.2',       // the address bar and tab label
+  heading: 'Chapter III.—A refutation of …',      // the large heading (default: title)
+  subtitle: 'Irenæus · Against Heresies · ANF 1:415–416',
+  notices: ['…'],                                 // boxed notes above the text
+  focus: ['ix.iv.iv-p2'],                         // ids of paragraphs to mark; River scrolls to the first
+  blocks: [
+    { type: 'heading', text: 'Notes' },
+    { type: 'paragraph', id: 'ix.iv.iv-p2', label: '3.3.2', style: '' | 'editorial' | 'quote',
+      text: '2. Since, however, …', marks: [ … ] },
+    { type: 'link', text: 'Chapter IV.—…', detail: 'p. 416', ref: 'anf01/ix.iv.v' },   // opens another document
+  ],
+  prev: { ref, title }, next: { ref, title },     // River's Previous/Next buttons
+  up: { ref, title },                             // a link above the heading
+  links: [{ label: 'Read at CCEL', url: 'https://…' }],   // http(s), opened in the browser
+}
+```
+
+A paragraph's `marks` point into its `text` by character offset (JavaScript string indices):
+
+- `{ type: 'bible', start, end, ref: 'Isaiah 65:17' }` makes `text.slice(start, end)` a link that opens the passage in a new tab. As with `river.openReference()`, `ref` is in standard (English/MT) numbering and River converts it for the translation in use.
+- `{ type: 'note', at, text, marks }` puts a footnote marker at `at`; the note opens in River's footnote popover. Its own `marks` may hold `bible` marks.
+- `{ type: 'page', at, page: '416' }` shows a printed page number at `at`.
+
+River saves `ref` and `title` with the tab and fetches the document again when it's needed, so the op should answer quickly (a call has 15 seconds). A Share link to a document is `?m=<module id>&d=<ref>`.
+
+## Search
+
+With `contributes.search`, every search in River also calls the op with `{ q, limit }`. `q` is the search's words without River's own syntax (quotes, `AND`/`OR`/`NOT`, `book:`); a search with a `book:` filter doesn't reach modules. Return:
+
+```js
+{ results: [ { ref: 'anf01/ix.iv.iv#ix.iv.iv-p2', title: 'Irenæus, Against Heresies 3.3.2', detail: 'ANF 1:415', snippet: '…plain text…' } ] }
+```
+
+Each `ref` must be one your `documents` op opens. River shows the number of results at the top of **All**, and lists them under a filter button of the module's own (next to All, OT, NT and Apoc), highlighting the searched words in each snippet.

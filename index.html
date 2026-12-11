@@ -2540,6 +2540,56 @@ p.block[dir="rtl"].indent1stlinered{ margin-right:0; }
 }
 .verse-link:hover{ text-decoration-style:solid; }
 
+/* ---------- module documents (see MODULE DOCUMENTS AND SEARCH) ---------- */
+.showing-doc .compare-btn{ display:none !important; }
+.doc-view{ max-width:46em; }
+.doc-title{ white-space:normal; line-height:1.3; }
+.doc-up{ margin:0 0 8px; }
+.doc-para{ margin:0 0 .9em; scroll-margin-top:16px; }
+.doc-para.doc-editorial{ font-family:Cantarell,sans-serif; font-size:.88em; color:var(--dim-fg); }
+.doc-para.doc-quote{ margin-left:1.6em; }
+.doc-para.doc-focus{ background:var(--accent-bg-soft); box-shadow:0 0 0 8px var(--accent-bg-soft); border-radius:2px; }
+.doc-label{
+  font-family:Cantarell,sans-serif; font-weight:700; font-size:.68em; color:var(--accent);
+  margin-right:.5em; vertical-align:.15em; white-space:nowrap;
+}
+.doc-page{
+  font-family:Cantarell,sans-serif; font-size:.62em; color:var(--dim-fg);
+  border:1px solid var(--card-border); border-radius:4px; padding:0 3px; margin:0 3px; vertical-align:.25em;
+  white-space:nowrap; user-select:none;
+}
+.doc-notice{
+  font-family:Cantarell,sans-serif; font-size:calc(13.5px + var(--mobile-font-bump, 0px)); line-height:1.5;
+  border-left:3px solid var(--accent); background:var(--subtle-bg); border-radius:4px; padding:8px 12px; margin:0 0 14px;
+}
+.doc-toc{ display:flex; flex-direction:column; gap:2px; margin:0 0 16px; }
+.doc-toc-item, .doc-nav{
+  appearance:none; border:0; background:none; text-align:left; cursor:pointer; color:var(--fg);
+  font-family:Cantarell,sans-serif; font-size:calc(14.5px + var(--mobile-font-bump, 0px)); line-height:1.4;
+  padding:6px 10px; border-radius:var(--radius-btn);
+}
+.doc-toc-item:hover, .doc-nav:hover{ background:var(--subtle-bg-hover); }
+.doc-toc-title{ color:var(--accent); }
+.doc-toc-detail{ color:var(--dim-fg); font-size:.88em; margin-left:8px; }
+.doc-pager{ display:flex; justify-content:space-between; gap:12px; margin:30px 0 8px; padding-top:14px; border-top:1px solid var(--card-border); }
+.doc-nav{ display:flex; flex-direction:column; max-width:48%; }
+.doc-nav-next{ margin-left:auto; text-align:right; }
+.doc-nav-dir{ font-size:.82em; color:var(--dim-fg); }
+.doc-nav-title{ color:var(--accent); overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.doc-up .doc-nav{ flex-direction:row; gap:8px; align-items:baseline; max-width:100%; padding-left:0; }
+.doc-up .doc-nav-title{ -webkit-line-clamp:1; }
+.doc-links{ font-family:Cantarell,sans-serif; font-size:calc(13.5px + var(--mobile-font-bump, 0px)); margin:6px 0 30px; color:var(--dim-fg); }
+.doc-links a{ color:var(--accent); }
+.doc-links-sep{ margin:0 8px; }
+.module-search-summary{
+  appearance:none; display:block; width:100%; text-align:left; cursor:pointer;
+  border:1px solid var(--card-border); border-radius:var(--radius-card); background:var(--accent-bg-soft); color:var(--fg);
+  font:inherit; padding:8px 12px; margin:0 0 8px;
+}
+.module-search-summary:hover{ border-color:var(--accent); }
+.module-result-card{ cursor:pointer; }
+.module-result-card .result-snippet{ font-family:"Source Serif 4","Georgia","Noto Serif",serif; }
+
 /* ---------- toast ---------- */
 .toast{
   position:fixed;
@@ -4308,6 +4358,14 @@ document.addEventListener('click', function(e){
 // reference; the link's own data-ref/data-tid — if the upgrade set them —
 // name the (renumbered) passage and the translation to open it in.
 function openVerseLinkEl(link, paneIndex){
+  if (link.classList.contains('doc-ref')){
+    // From a module document: standard numbering, converted for the pane's translation.
+    var idx = paneIndex != null ? paneIndex : state.focusedPaneIndex;
+    moduleRefForPane(link.getAttribute('data-ref'), idx).then(function(ref){
+      openReferenceInNewTab(ref, idx, currentTabTranslationId(idx));
+    });
+    return;
+  }
   var go = function(){
     var tid = parseInt(link.getAttribute('data-tid'), 10);
     openReferenceInNewTab(link.getAttribute('data-ref') || link.textContent, paneIndex, isNaN(tid) ? null : tid);
@@ -4408,6 +4466,7 @@ function tabSharePayload(tab){
   return {
     translationId: tab.translationId,
     refs: tab.refs,
+    doc: tab.doc ? { moduleId: tab.doc.moduleId, ref: tab.doc.ref } : undefined,
     compareMode: tab.compareMode,
     compareTranslationIds: tab.compareTranslationIds,
     alignVersification: tab.alignVersification
@@ -4419,7 +4478,9 @@ function tabSharePayload(tab){
      ?t=BSB&r=Psalm+23&c=BSB,HFB,BYZ&a=1
    t/c use translation codes (stable across database rebuilds, unlike ids); r is the same reference
    text the address bar takes, re-parsed by parseReferenceList on load. Older ?share=<JSON> and
-   ?openTab=<JSON> links keep working — see initApp. */
+   ?openTab=<JSON> links keep working — see initApp.
+   A module document (see MODULE DOCUMENTS AND SEARCH) is the module and the document's own reference:
+     ?m=fathers&d=anf01/ix.iv.iv%23ix.iv.iv-p2 */
 function refToShareString(ref){
   var cs = Math.floor(ref.startKey / 1000), vs = ref.startKey % 1000;
   var ce = Math.floor(ref.endKey / 1000), ve = ref.endKey % 1000;
@@ -4435,6 +4496,9 @@ function shareEncode(s){
   return encodeURIComponent(s).replace(/%20/g, '+').replace(/%3A/gi, ':').replace(/%2C/gi, ',');
 }
 function buildShareQuery(payload){
+  if (payload && payload.doc && payload.doc.moduleId && payload.doc.ref){
+    return 'm=' + shareEncode(payload.doc.moduleId) + '&d=' + shareEncode(payload.doc.ref).replace(/%2F/gi, '/');
+  }
   if (!payload || !Array.isArray(payload.refs) || !payload.refs.length) return '';
   var parts = [];
   var tCode = translationCodeForId(payload.translationId);
@@ -4452,6 +4516,8 @@ function buildShareQuery(payload){
 // The inverse of buildShareQuery: URLSearchParams -> the payload seedTabFromUrlPayload takes, or null
 // when there's no (parseable) r= in it.
 function payloadFromShareParams(params){
+  var m = params.get('m'), d = params.get('d');
+  if (m && d && /^[a-z][a-z0-9-]{1,39}$/.test(m) && d.length <= 300) return { doc: { moduleId: m, ref: d } };
   var r = params.get('r');
   if (!r) return null;
   var parsed = parseReferenceList(r);
@@ -4538,6 +4604,11 @@ function seedTabFromUrlPayload(payload){
     : state.activeTranslationId;
   var t = makeTab(validTranslationId, idx);
   if (Array.isArray(payload.refs) && payload.refs.length) t.refs = payload.refs;
+  if (payload.doc && typeof payload.doc.moduleId === 'string' && typeof payload.doc.ref === 'string' && payload.doc.ref){
+    t.doc = { moduleId: payload.doc.moduleId, ref: payload.doc.ref.slice(0, 300), title: '' };
+    t.refs = null;
+    t.docScrollToFocus = true;
+  }
   if (payload.compareMode && Array.isArray(payload.compareTranslationIds) && payload.compareTranslationIds.length){
     var validIds = payload.compareTranslationIds.filter(function(id){
       return state.translations.some(function(tt){ return tt.id === id; });
@@ -4585,7 +4656,7 @@ function focusedTabForUrlSync(){
   if (window.electronAPI) return null;
   var pane = panes[state.focusedPaneIndex];
   var tab = pane && getTab(pane.tabId);
-  return (tab && tab.refs) ? tab : null;
+  return (tab && (tab.refs || tab.doc)) ? tab : null;
 }
 
 // Called after every render of the focused pane's tab. Pushes a new
@@ -4601,7 +4672,7 @@ function syncUrlForFocusedTab(){
   if (!tab) return;
   var payload = tabSharePayload(tab);
   var fullKey = JSON.stringify(payload);
-  var pageKey = JSON.stringify({ translationId: payload.translationId, refs: payload.refs });
+  var pageKey = JSON.stringify({ translationId: payload.translationId, refs: payload.refs, doc: payload.doc });
   if (fullKey === lastSyncedUrlKey) return;
   var url = buildShareUrl(payload);
   if (lastSyncedUrlKey === null || pageKey === lastSyncedPageKey){
@@ -4632,6 +4703,12 @@ window.addEventListener('popstate', function(e){
     ? payload.translationId : tab.translationId;
   tab.translationId = validTranslationId;
   tab.refs = Array.isArray(payload.refs) ? payload.refs : null;
+  tab.doc = null;
+  if (payload.doc && typeof payload.doc.moduleId === 'string' && typeof payload.doc.ref === 'string'){
+    tab.doc = { moduleId: payload.doc.moduleId, ref: payload.doc.ref, title: '' };
+    tab.refs = null;
+    tab.docScrollToFocus = true;
+  }
   tab.compareMode = false;
   tab.compareTranslationIds = [];
   if (payload.compareMode && Array.isArray(payload.compareTranslationIds) && payload.compareTranslationIds.length){
@@ -4647,7 +4724,7 @@ window.addEventListener('popstate', function(e){
 
   urlSyncSuppressed = true;
   lastSyncedUrlKey = JSON.stringify(payload);
-  lastSyncedPageKey = JSON.stringify({ translationId: payload.translationId, refs: payload.refs });
+  lastSyncedPageKey = JSON.stringify({ translationId: payload.translationId, refs: payload.refs, doc: payload.doc });
   Promise.resolve(renderTabIntoPane(tab.id, paneIndex)).then(function(){
     urlSyncSuppressed = false;
   });
@@ -4659,7 +4736,7 @@ window.addEventListener('popstate', function(e){
 function copyShareLink(paneIndex){
   var pane = panes[paneIndex];
   var tab = getTab(pane.tabId);
-  if (!tab || !tab.refs || !pane.shareBtnEl) return;
+  if (!tab || !(tab.refs || tab.doc) || !pane.shareBtnEl) return;
   var url = buildShareLink(tabSharePayload(tab));
   var showCopied = function(){
     var btn = pane.shareBtnEl;
@@ -4707,6 +4784,7 @@ function printPaneText(paneIndex){
 
 // Resolves the translation code for a tab
 function getTabTranslationCode(tab) {
+  if (tab.doc) return '';   // a module document isn't in any translation
   var id = tab.translationId || state.activeTranslationId;
   var info = findTranslationInfo(id);
   return info ? info.code : '';
@@ -5537,7 +5615,7 @@ var SIDEBAR_STATE_FIELDS = [
   'lexFamilyBase', 'lexFamilyEntries', 'lexFamilyOpen', 'lexFamilyLoading', 'lexFamilyError', 'lexFamilyChecked',
   'highlightAnchor', 'highlightLiteral',
   'xrefsLoading', 'xrefsData', 'xrefsQueryKey',
-  'moduleStates'
+  'moduleStates', 'moduleSearch'
 ];
 
 // What a tab that has never had a sidebar starts with — the same values makePane starts a pane with.
@@ -5552,7 +5630,7 @@ function freshSidebarState(){
     lexFamilyBase: null, lexFamilyEntries: {}, lexFamilyOpen: {}, lexFamilyLoading: false, lexFamilyError: false, lexFamilyChecked: false,
     highlightAnchor: null, highlightLiteral: null,
     xrefsLoading: false, xrefsData: null, xrefsQueryKey: null,
-    moduleStates: {},
+    moduleStates: {}, moduleSearch: null,
     // DOM-side bits that aren't pane fields
     sidebarTitleText: 'Search', searchInputValue: '', lexQueryValue: '', bodyScrollTop: 0, selectedVerses: {}
   };
@@ -5616,11 +5694,11 @@ function applySidebarState(paneIndex, s){
   updateSidebarSearchClearBtn(paneIndex);
   pane.lexQueryInputEl.value = s.lexQueryValue || '';
   updateLexQueryClearBtn(paneIndex);
+  if (isModuleMode(pane.testamentFilter) && !(moduleRegistry.searches || []).some(function(m){ return m.key === pane.testamentFilter; })) pane.testamentFilter = 'all';
   Array.prototype.forEach.call(pane.testamentFilterEl.querySelectorAll('[data-testament]'), function(b){
     b.classList.toggle('active', b.getAttribute('data-testament') === pane.testamentFilter);
   });
-  pane.searchResultBadgeEl.hidden = pane.searchResults.length === 0;
-  pane.searchResultBadgeEl.textContent = pane.searchResults.length > 999 ? '999+' : String(pane.searchResults.length);
+  syncSearchBadge(pane);
 
   renderSidebarFromState(paneIndex, s);
   pane.sidebarBodyEl.scrollTop = s.bodyScrollTop || 0;
@@ -5760,6 +5838,8 @@ function closeSearchSidebar(paneIndex){ var pane = panes[paneIndex]; pane.search
       doSearch(paneIndex, { keepSidebar: true });
       return;
     }
+    // A module's own reference ("AH 3.3.2") opens in the current tab, the same way.
+    if (state.loaded && await tryOpenTypedModuleReference(val, paneIndex, { keepSidebar: true })) return;
     if (!state.searchReady){
       showToast('Search isn\u2019t available on this device (not enough storage for the search index).');
       return;
@@ -5772,6 +5852,7 @@ function closeSearchSidebar(paneIndex){ var pane = panes[paneIndex]; pane.search
     updateSidebarSearchClearBtn(paneIndex);
     pane.lastSearchQuery = '';
     pane.searchResults = [];
+    pane.moduleSearch = null;
     pane.searching = false;
     renderSearchResults(paneIndex);
     sidebarSearchInputEl.focus();
@@ -6138,14 +6219,19 @@ function testamentForRow(r){
   return idx < BOOK_ORDER['matthew'] ? 'OT' : 'NT';
 }
 
+function syncSearchBadge(pane){
+  var n = pane.searchResults.length + moduleSearchCount(pane);
+  pane.searchResultBadgeEl.hidden = n === 0;
+  pane.searchResultBadgeEl.textContent = n > 999 ? '999+' : String(n);
+}
+
 function renderSearchResults(paneIndex){
   var pane = panes[paneIndex];
   var filtered = pane.searchResults.filter(function(r){
     return matchesTestamentFilter(r.testament, pane.testamentFilter);
   });
 
-  pane.searchResultBadgeEl.hidden = pane.searchResults.length === 0;
-  pane.searchResultBadgeEl.textContent = pane.searchResults.length > 999 ? '999+' : String(pane.searchResults.length);
+  syncSearchBadge(pane);
 
   if (pane.searching){
     pane.sidebarBodyEl.innerHTML = '<div class="sidebar-loading">Searching\u2026</div>';
@@ -6155,12 +6241,18 @@ function renderSearchResults(paneIndex){
     pane.sidebarBodyEl.innerHTML = '<div class="sidebar-empty">Search results will appear here.</div>';
     return;
   }
+  // A module's own filter (Fathers, ...) shows that module's results only.
+  if (isModuleMode(pane.testamentFilter)){
+    pane.sidebarBodyEl.innerHTML = moduleSearchResultsHtml(pane, pane.testamentFilter);
+    return;
+  }
+  var moduleSummary = pane.testamentFilter === 'all' ? moduleSearchSummaryHtml(pane) : '';
   if (!filtered.length){
-    pane.sidebarBodyEl.innerHTML = '<div class="sidebar-empty">No results for \u201c' + escapeHtml(pane.lastSearchQuery) + '\u201d.</div>';
+    pane.sidebarBodyEl.innerHTML = moduleSummary + '<div class="sidebar-empty">No ' + (moduleSummary ? 'Bible ' : '') + 'results for \u201c' + escapeHtml(pane.lastSearchQuery) + '\u201d.</div>';
     return;
   }
 
-  var html = '<div class="sidebar-count">' + filtered.length + ' result' + (filtered.length === 1 ? '' : 's') +
+  var html = moduleSummary + '<div class="sidebar-count">' + filtered.length + ' result' + (filtered.length === 1 ? '' : 's') +
     (filtered.length >= 1000 ? ' (showing first 1000)' : '') + '</div>';
 
   html += filtered.map(function(r){
@@ -6203,6 +6295,7 @@ function setSidebarMode(paneIndex, mode, title){
   pane.sidebarTitleEl.textContent = title || (moduleEntry ? moduleEntry.title :
     (mode === 'search' ? 'Search' : mode === 'occurrences' ? 'Occurrences' : mode === 'xrefs' ? 'Cross References' : 'Dictionary'));
   syncModuleHost(paneIndex);
+  syncModuleFilterVisibility(pane);
   Array.prototype.forEach.call(pane.sidebarModeTabsEl.querySelectorAll('[data-mode]'), function(b){
     b.classList.toggle('active', b.getAttribute('data-mode') === mode);
   });
@@ -6341,9 +6434,12 @@ function fetchModuleList(){
 // switched off in Settings ▸ Modules. On the desktop a switched-off module
 // isn't running at all; on the website it still runs for other visitors and
 // is just hidden here.
-function moduleIsUsable(m){
-  return !!m && !!m.id && m.hasUi && (m.status === 'ready' || m.status === 'starting') &&
+function moduleIsRunning(m){
+  return !!m && !!m.id && (m.status === 'ready' || m.status === 'starting') &&
     state.disabledModules.indexOf(m.id) < 0;
+}
+function moduleIsUsable(m){
+  return moduleIsRunning(m) && m.hasUi;
 }
 
 // Builds the sidebar tabs from the module list. Called at startup (before the
@@ -6358,10 +6454,18 @@ async function loadModuleRegistry(listPromise){
   if ((list || []).some(function(m){ return m.status === 'starting'; })){
     moduleStartingTimer = setTimeout(function(){ refreshModules([]); }, 1000);
   }
-  moduleRegistry = { panes: [], byKey: {}, modules: {}, all: list || [] };
+  moduleRegistry = { panes: [], byKey: {}, modules: {}, all: list || [], documents: {}, searches: [] };
   (list || []).forEach(function(m){
     if (!m.id) return;
     moduleRegistry.modules[m.id] = m;
+    if (!moduleIsRunning(m)) return;
+    var c = m.contributes || {};
+    if (c.documents && c.documents.op){
+      moduleRegistry.documents[m.id] = { moduleId: m.id, op: c.documents.op, label: c.documents.label || m.name, references: !!c.documents.references };
+    }
+    if (c.search && c.search.op){
+      moduleRegistry.searches.push({ key: MODULE_MODE_PREFIX + m.id, moduleId: m.id, op: c.search.op, label: c.search.label || m.name });
+    }
     if (!moduleIsUsable(m)) return;
     ((m.contributes && m.contributes.sidebarPanes) || []).forEach(function(p){
       var key = MODULE_MODE_PREFIX + m.id + ':' + p.id;
@@ -6382,6 +6486,7 @@ async function loadModuleRegistry(listPromise){
       if (pane.sidebarMode === entry.key) b.classList.add('active');
       pane.sidebarModeTabsEl.appendChild(b);
     });
+    syncModuleSearchFilters(pane);
   });
 }
 
@@ -6825,6 +6930,463 @@ window.addEventListener('message', async function(e){
   }
 });
 
+/* ================================================================
+   MODULE DOCUMENTS AND SEARCH
+   A module can contribute (see modules/README.md):
+
+     documents: { op, label, references }
+       Texts River shows in its own reader tabs, such as a chapter of a
+       Church Father. The op is called with { ref } and returns a document
+       (shape below), or null when the reference isn't one of its own. With
+       references: true, whatever is typed into the address bar (or the
+       sidebar's search box) that isn't a Bible reference is offered to the
+       module first: "AH 3.3.2" opens Irenaeus.
+
+     search: { op, label }
+       Full-text search run alongside River's own; its results get a filter
+       button of their own next to All/OT/NT/Apoc. The op is called with
+       { q, limit } and returns { results: [{ ref, title, snippet, detail }] }.
+
+   Module text never becomes markup: River builds every element itself from
+   plain strings, and Bible references, footnotes and page numbers arrive as
+   character offsets into those strings. Document tabs are ordinary tabs with
+   tab.doc = { moduleId, ref, title } in place of tab.refs; tab.docData holds
+   the fetched document.
+   ================================================================ */
+
+var DOC_LIMITS = { blocks: 20000, text: 200000, marks: 2000, notices: 20, links: 20 };
+
+function docStr(v, max){ return typeof v === 'string' ? v.slice(0, max) : ''; }
+
+function docNavLink(v){
+  if (!v || typeof v !== 'object' || typeof v.ref !== 'string' || !v.ref || v.ref.length > 300) return null;
+  return { ref: v.ref, title: docStr(v.title, 200) || v.ref };
+}
+
+function docMarks(list, len, allowNotes){
+  var out = [];
+  (Array.isArray(list) ? list.slice(0, DOC_LIMITS.marks) : []).forEach(function(m){
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'bible'){
+      var s = m.start | 0, e = m.end | 0;
+      if (s >= 0 && e > s && e <= len && typeof m.ref === 'string' && m.ref.length <= 200) out.push({ type: 'bible', start: s, end: e, ref: m.ref });
+    } else if (m.type === 'note' && allowNotes){
+      var at = m.at | 0;
+      var text = docStr(m.text, 20000);
+      if (at >= 0 && at <= len && text) out.push({ type: 'note', at: at, text: text, marks: docMarks(m.marks, text.length, false) });
+    } else if (m.type === 'page'){
+      var at2 = m.at | 0;
+      if (at2 >= 0 && at2 <= len && (typeof m.page === 'string' || typeof m.page === 'number')) out.push({ type: 'page', at: at2, page: String(m.page).slice(0, 20) });
+    }
+  });
+  return out;
+}
+
+// Checks a module's document and keeps only what River knows how to show.
+function sanitizeModuleDocument(d){
+  if (!d || typeof d !== 'object') return null;
+  if (typeof d.ref !== 'string' || !d.ref || d.ref.length > 300) throw new Error('the module returned a document without a reference');
+  var blocks = [];
+  (Array.isArray(d.blocks) ? d.blocks.slice(0, DOC_LIMITS.blocks) : []).forEach(function(b){
+    if (!b || typeof b !== 'object') return;
+    var text = docStr(b.text, DOC_LIMITS.text);
+    if (b.type === 'heading'){
+      if (text) blocks.push({ type: 'heading', text: text });
+    } else if (b.type === 'link'){
+      var l = docNavLink({ ref: b.ref, title: text });
+      if (l) blocks.push({ type: 'link', text: l.title, ref: l.ref, detail: docStr(b.detail, 300) });
+    } else if (b.type === 'paragraph'){
+      blocks.push({
+        type: 'paragraph', text: text,
+        id: docStr(b.id, 120), label: docStr(b.label, 40),
+        style: (b.style === 'editorial' || b.style === 'quote') ? b.style : '',
+        marks: docMarks(b.marks, text.length, true)
+      });
+    }
+  });
+  var links = [];
+  (Array.isArray(d.links) ? d.links.slice(0, DOC_LIMITS.links) : []).forEach(function(l){
+    if (!l || typeof l.url !== 'string' || !/^https?:\/\//i.test(l.url)) return;
+    links.push({ url: l.url.slice(0, 2000), label: docStr(l.label, 80) || 'Link' });
+  });
+  return {
+    ref: d.ref,
+    title: docStr(d.title, 200) || d.ref,
+    heading: docStr(d.heading, 500),
+    subtitle: docStr(d.subtitle, 500),
+    notices: (Array.isArray(d.notices) ? d.notices.slice(0, DOC_LIMITS.notices) : []).map(function(n){ return docStr(n, 4000); }).filter(Boolean),
+    focus: (Array.isArray(d.focus) ? d.focus : []).filter(function(f){ return typeof f === 'string'; }).slice(0, 2000),
+    blocks: blocks,
+    links: links,
+    prev: docNavLink(d.prev), next: docNavLink(d.next), up: docNavLink(d.up)
+  };
+}
+
+// Asks a module for a document. typed: the reader typed it into the
+// address bar, so the module may answer null ("not one of mine").
+async function fetchModuleDocument(moduleId, ref, typed){
+  var entry = moduleRegistry.documents && moduleRegistry.documents[moduleId];
+  if (!entry) throw new Error('the module “' + moduleId + '” isn’t available');
+  var args = { ref: ref };
+  if (typed) args.typed = true;
+  var d = await callModule(moduleId, entry.op, args);
+  if (d == null) return null;
+  return sanitizeModuleDocument(d);
+}
+
+// The modules that accept typed references, in the order they're listed.
+function referenceModules(){
+  return Object.keys(moduleRegistry.documents || {}).map(function(id){ return moduleRegistry.documents[id]; })
+    .filter(function(e){ return e.references; });
+}
+
+// Offers typed text to each module that reads references. Resolves to
+// { moduleId, doc } for the first that recognizes it, or null. A module
+// that recognizes the reference but can't find the passage throws, and its
+// message is shown instead of falling back to a Bible search.
+async function lookupModuleReference(text){
+  var mods = referenceModules();
+  for (var i = 0; i < mods.length; i++){
+    var doc;
+    try {
+      doc = await fetchModuleDocument(mods[i].moduleId, text, true);
+    } catch (err){
+      throw new Error(mods[i].label + ': ' + (err.message || err));
+    }
+    if (doc) return { moduleId: mods[i].moduleId, doc: doc };
+  }
+  return null;
+}
+
+// The address bar and the sidebar box both come here with text that isn't
+// a Bible reference. Resolves true when a module document was opened (or
+// the module explained why it couldn't be), false to carry on as before.
+async function tryOpenTypedModuleReference(text, paneIndex, opts){
+  if (!referenceModules().length) return false;
+  var hit;
+  try {
+    hit = await lookupModuleReference(text);
+  } catch (err){
+    showToast(err.message);
+    return true;
+  }
+  if (!hit) return false;
+  var pane = panes[paneIndex];
+  if (pane.searchSidebarOpen && (isMobileLayout() || !(opts && opts.keepSidebar))) autoCloseSearchSidebar(paneIndex);
+  showModuleDocument(paneIndex, hit.moduleId, hit.doc, { newTab: false });
+  return true;
+}
+
+function setTabDocument(tab, moduleId, doc){
+  tab.doc = { moduleId: moduleId, ref: doc.ref, title: doc.title };
+  tab.docData = doc;
+  tab.docScrollToFocus = true;
+  tab.refs = null;
+  tab.currentRefState = null;
+  tab.compareMode = false;
+  tab.label = doc.title;
+  tab.scrollTop = 0;
+}
+
+// Shows an already-fetched document, in this pane's tab or a new one.
+function showModuleDocument(paneIndex, moduleId, doc, opts){
+  opts = opts || {};
+  var pane = panes[paneIndex];
+  var tab = getTab(pane.tabId);
+  if (opts.newTab || !tab){
+    var t = makeTab(currentTabTranslationId(paneIndex), paneIndex);
+    if (pane.tabId) t.sidebarState = cloneSidebarState(captureSidebarState(pane));
+    state.tabs.push(t);
+    setTabDocument(t, moduleId, doc);
+    state.focusedPaneIndex = paneIndex;
+    return renderTabIntoPane(t.id, paneIndex);
+  }
+  savePaneScroll(pane);
+  setTabDocument(tab, moduleId, doc);
+  return renderTabIntoPane(tab.id, paneIndex);
+}
+
+// Fetches a module document by its reference and shows it.
+async function openModuleDocument(paneIndex, moduleId, ref, opts){
+  var doc;
+  try {
+    doc = await fetchModuleDocument(moduleId, ref, false);
+  } catch (err){
+    showToast('Couldn’t open ' + ref + ': ' + (err.message || err));
+    return;
+  }
+  if (!doc){ showToast('Couldn’t find ' + ref + '.'); return; }
+  return showModuleDocument(paneIndex, moduleId, doc, opts);
+}
+
+// Plain text plus offset marks -> HTML. Bible references become links,
+// footnotes become numbered markers (pushed onto `footnotes` for the
+// popover), page numbers small inline labels.
+function docTextHtml(text, marks, footnotes, noteLabel){
+  var len = text.length;
+  var spans = marks.filter(function(m){ return m.type === 'bible'; })
+    .sort(function(a, b){ return a.start - b.start || b.end - a.end; });
+  var kept = [], lastEnd = 0;
+  spans.forEach(function(s){ if (s.start >= lastEnd){ kept.push(s); lastEnd = s.end; } });
+  var points = marks.filter(function(m){ return m.type !== 'bible'; }).map(function(m){
+    var at = m.at;
+    kept.forEach(function(s){ if (at > s.start && at < s.end) at = s.end; });   // never inside a link
+    return { at: at, m: m };
+  }).sort(function(a, b){ return a.at - b.at; });
+
+  var out = '', pos = 0, si = 0, pi = 0;
+  function pointHtml(m){
+    if (m.type === 'page'){
+      return '<span class="doc-page" title="Page ' + escapeHtml(m.page) + ' of the printed volume">' + escapeHtml(m.page) + '</span>';
+    }
+    if (!footnotes) return '';
+    var n = footnotes.length + 1;
+    footnotes.push({ ref: (noteLabel ? noteLabel + ', ' : '') + 'note ' + n, text: m.text, html: docTextHtml(m.text, m.marks, null, '') });
+    return '<button type="button" class="fn-marker" data-fn="' + n + '">' + n + '</button>';
+  }
+  while (pos < len || pi < points.length){
+    if (pi < points.length && points[pi].at <= pos){ out += pointHtml(points[pi++].m); continue; }
+    if (si < kept.length && kept[si].start <= pos){
+      var s = kept[si++];
+      out += '<button type="button" class="verse-link doc-ref" data-ref="' + escapeHtml(s.ref) + '" title="' + escapeHtml(s.ref) + '">' +
+        escapeHtml(text.slice(s.start, s.end)) + '</button>';
+      pos = s.end;
+      continue;
+    }
+    var next = Math.min(si < kept.length ? kept[si].start : len, pi < points.length ? points[pi].at : len, len);
+    if (next <= pos){ pos = len; continue; }   // only points past the end remain
+    out += escapeHtml(text.slice(pos, next));
+    pos = next;
+  }
+  return out;
+}
+
+function docNavButton(link, rel){
+  if (!link) return '';
+  var arrow = rel === 'prev' ? '← ' : rel === 'up' ? '↑ ' : '';
+  var after = rel === 'next' ? ' →' : '';
+  return '<button type="button" class="doc-nav doc-nav-' + rel + '" data-doc-ref="' + escapeHtml(link.ref) + '">' +
+    '<span class="doc-nav-dir">' + arrow + (rel === 'prev' ? 'Previous' : rel === 'next' ? 'Next' : 'Up') + after + '</span>' +
+    '<span class="doc-nav-title">' + escapeHtml(link.title) + '</span></button>';
+}
+
+// Draws a document into a pane. Returns the first focused block, if any.
+function renderDocumentInto(pane, tab, doc){
+  setCompareCardWidth(pane, 0);
+  parkHeadingActionButtons(pane);
+  pane.wordRegistry = [];
+  pane.selectedVerses = {};
+  var footnotes = [];
+  var focus = {};
+  doc.focus.forEach(function(f){ focus[f] = true; });
+  var entry = moduleRegistry.documents[tab.doc.moduleId];
+  var html = [];
+  if (doc.up) html.push('<div class="doc-up">' + docNavButton(doc.up, 'up') + '</div>');
+  html.push('<div class="range-title doc-title">' + escapeHtml(doc.heading || doc.title) + '</div>');
+  html.push('<div class="range-sub">' + escapeHtml(doc.subtitle || (entry ? entry.label : '')) + '</div>');
+  doc.notices.forEach(function(n){ html.push('<div class="doc-notice">' + escapeHtml(n) + '</div>'); });
+  var inList = false;
+  doc.blocks.forEach(function(b){
+    if (b.type !== 'link' && inList){ html.push('</div>'); inList = false; }
+    if (b.type === 'heading'){
+      html.push('<h3 class="section-hdg">' + escapeHtml(b.text) + '</h3>');
+    } else if (b.type === 'link'){
+      if (!inList){ html.push('<div class="doc-toc">'); inList = true; }
+      html.push('<button type="button" class="doc-toc-item" data-doc-ref="' + escapeHtml(b.ref) + '">' +
+        '<span class="doc-toc-title">' + escapeHtml(b.text) + '</span>' +
+        (b.detail ? '<span class="doc-toc-detail">' + escapeHtml(b.detail) + '</span>' : '') + '</button>');
+    } else {
+      var cls = 'doc-para' + (b.style ? ' doc-' + b.style : '') + (b.id && focus[b.id] ? ' doc-focus' : '');
+      html.push('<p class="' + cls + '"' + (b.id ? ' data-doc-block="' + escapeHtml(b.id) + '"' : '') + '>' +
+        (b.label ? '<span class="doc-label">' + escapeHtml(b.label) + '</span>' : '') +
+        docTextHtml(b.text, b.marks, footnotes, b.label || '') + '</p>');
+    }
+  });
+  if (inList) html.push('</div>');
+  if (!doc.blocks.length) html.push('<div class="sidebar-empty">This part has no text of its own.</div>');
+  if (doc.prev || doc.next){
+    html.push('<div class="doc-pager">' + docNavButton(doc.prev, 'prev') + docNavButton(doc.next, 'next') + '</div>');
+  }
+  if (doc.links.length){
+    html.push('<div class="doc-links">' + doc.links.map(function(l){
+      return '<a href="' + escapeHtml(l.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l.label) + '</a>';
+    }).join('<span class="doc-links-sep">·</span>') + '</div>');
+  }
+  pane.bibleTextEl.innerHTML = '<div class="doc-view">' + html.join('') + '</div>';
+  paneCols[pane.index].classList.add('showing-doc');
+  pane.footnotes = footnotes;
+  pane.copyrightEl.hidden = true;
+  pane.copyrightEl.innerHTML = '';
+  return pane.bibleTextEl.querySelector('.doc-focus');
+}
+
+// renderTabIntoPane's part for a document tab: fetches it if this tab
+// doesn't have it yet (a restored session, or back/forward), then draws it.
+async function renderDocTabInto(pane, tab){
+  var doc = tab.docData && tab.docData.ref === tab.doc.ref ? tab.docData : null;
+  if (!doc){
+    if (!moduleRegistry.documents || !moduleRegistry.documents[tab.doc.moduleId]){
+      var m = moduleRegistry.modules && moduleRegistry.modules[tab.doc.moduleId];
+      showEmpty(pane, (tab.doc.title || tab.doc.ref) + ' comes from the module “' + (m ? m.name : tab.doc.moduleId) +
+        '”, which isn’t ' + (m ? 'switched on or running' : 'installed') + '.');
+      return null;
+    }
+    var token = (pane.docLoadToken = (pane.docLoadToken || 0) + 1);
+    showPaneLoading(pane, 'Loading ' + (tab.doc.title || tab.doc.ref) + '…');
+    try {
+      doc = await fetchModuleDocument(tab.doc.moduleId, tab.doc.ref, false);
+    } catch (err){
+      if (token !== pane.docLoadToken || pane.tabId !== tab.id) return null;
+      showEmpty(pane, 'Couldn’t open ' + (tab.doc.title || tab.doc.ref) + ': ' + (err.message || err));
+      return null;
+    }
+    if (token !== pane.docLoadToken || pane.tabId !== tab.id) return null;
+    if (!doc){ showEmpty(pane, 'Couldn’t find ' + (tab.doc.title || tab.doc.ref) + '.'); return null; }
+    tab.docData = doc;
+    tab.doc.title = doc.title;
+    tab.label = doc.title;
+  }
+  return renderDocumentInto(pane, tab, doc);
+}
+
+// Previous / Next in a document tab.
+function goDocument(direction, paneIndex){
+  var pane = panes[paneIndex];
+  var tab = getTab(pane.tabId);
+  var link = tab && tab.docData && (direction > 0 ? tab.docData.next : tab.docData.prev);
+  if (!link){
+    showToast(direction > 0 ? 'This is the last part.' : 'This is the first part.');
+    return;
+  }
+  openModuleDocument(paneIndex, tab.doc.moduleId, link.ref, { newTab: false });
+}
+
+// Scrolls a pane so `el` sits near the top.
+function scrollPaneTo(pane, el){
+  var top = el.getBoundingClientRect().top - pane.scrollEl.getBoundingClientRect().top + pane.scrollEl.scrollTop;
+  pane.scrollEl.scrollTop = Math.max(0, top - 16);
+}
+
+/* ---- search ---- */
+
+// The filter buttons for module search results sit after All/OT/NT/Apoc,
+// one per module, and show only on the Search tab.
+function syncModuleSearchFilters(pane){
+  Array.prototype.forEach.call(pane.testamentFilterEl.querySelectorAll('.module-filter'), function(b){ b.remove(); });
+  (moduleRegistry.searches || []).forEach(function(s){
+    var b = document.createElement('button');
+    b.className = 'btn flat module-filter';
+    b.setAttribute('data-testament', s.key);
+    b.textContent = s.label;
+    b.title = 'Results from ' + ((moduleRegistry.modules[s.moduleId] || {}).name || s.label);
+    b.hidden = pane.sidebarMode !== 'search';
+    if (pane.testamentFilter === s.key) b.classList.add('active');
+    pane.testamentFilterEl.appendChild(b);
+  });
+  if (isModuleMode(pane.testamentFilter) && !(moduleRegistry.searches || []).some(function(s){ return s.key === pane.testamentFilter; })){
+    setTestamentFilter(pane, 'all');
+  }
+}
+
+function setTestamentFilter(pane, value){
+  pane.testamentFilter = value;
+  Array.prototype.forEach.call(pane.testamentFilterEl.querySelectorAll('[data-testament]'), function(b){
+    b.classList.toggle('active', b.getAttribute('data-testament') === value);
+  });
+}
+
+// Module filters only mean something on the Search tab: elsewhere they're
+// hidden, and a pane left on one goes back to All.
+function syncModuleFilterVisibility(pane){
+  var onSearch = pane.sidebarMode === 'search';
+  Array.prototype.forEach.call(pane.testamentFilterEl.querySelectorAll('.module-filter'), function(b){ b.hidden = !onSearch; });
+  if (!onSearch && isModuleMode(pane.testamentFilter)) setTestamentFilter(pane, 'all');
+}
+
+// Words to hand a module: the query's own words, without River's
+// operators or book: filters (which mean nothing to a module).
+function moduleSearchText(queryStr){
+  var parsed;
+  try { parsed = parseSearchQuery(queryStr); } catch (err){ return ''; }
+  if (!parsed.ftsQuery || parsed.books.length) return '';
+  return parsed.positiveTerms.map(function(t){ return t.text; }).join(' ').trim();
+}
+
+// Runs every module's search for a query. Resolves to { key: { label,
+// moduleId, results, error } }.
+async function runModuleSearches(queryStr){
+  var q = moduleSearchText(queryStr);
+  var out = {};
+  if (!q) return out;
+  await Promise.all((moduleRegistry.searches || []).map(function(s){
+    return callModule(s.moduleId, s.op, { q: q.slice(0, 500), limit: 100 }).then(function(r){
+      var list = r && Array.isArray(r.results) ? r.results : (Array.isArray(r) ? r : []);
+      out[s.key] = {
+        label: s.label, moduleId: s.moduleId, error: null,
+        results: list.slice(0, 200).filter(function(x){ return x && typeof x.ref === 'string' && x.ref.length <= 300; }).map(function(x){
+          return { ref: x.ref, title: docStr(x.title, 300) || x.ref, snippet: docStr(x.snippet, 2000), detail: docStr(x.detail, 300) };
+        })
+      };
+    }, function(err){
+      out[s.key] = { label: s.label, moduleId: s.moduleId, results: [], error: err.message || String(err) };
+    });
+  }));
+  return out;
+}
+
+function moduleSearchCount(pane){
+  var n = 0;
+  var ms = pane.moduleSearch || {};
+  Object.keys(ms).forEach(function(k){ n += ms[k].results.length; });
+  return n;
+}
+
+// The result list for one module's filter.
+function moduleSearchResultsHtml(pane, key){
+  var ms = (pane.moduleSearch || {})[key];
+  var label = ms ? ms.label : ((moduleRegistry.searches || []).filter(function(s){ return s.key === key; })[0] || {}).label || 'this module';
+  if (!ms) return '<div class="sidebar-empty">No results in ' + escapeHtml(label) + ' for “' + escapeHtml(pane.lastSearchQuery) + '”.</div>';
+  if (ms.error) return '<div class="sidebar-empty">' + escapeHtml(label) + ' couldn’t search: ' + escapeHtml(ms.error) + '</div>';
+  if (!ms.results.length) return '<div class="sidebar-empty">No results in ' + escapeHtml(label) + ' for “' + escapeHtml(pane.lastSearchQuery) + '”.</div>';
+  var terms = [];
+  try { terms = parseSearchQuery(pane.lastSearchQuery).positiveTerms; } catch (err){}
+  var html = '<div class="sidebar-count">' + ms.results.length + ' result' + (ms.results.length === 1 ? '' : 's') + ' in ' + escapeHtml(label) +
+    (ms.results.length >= 100 ? ' (showing the first ' + ms.results.length + ')' : '') + '</div>';
+  html += ms.results.map(function(r, i){
+    return '<div class="result-card module-result-card" data-module-key="' + escapeHtml(key) + '" data-module-idx="' + i + '">' +
+      '<div class="result-ref">' + escapeHtml(r.title) + (r.detail ? '<span class="result-testament">' + escapeHtml(r.detail) + '</span>' : '') + '</div>' +
+      '<div class="result-snippet">' + highlightSnippet(terms, r.snippet) + '</div>' +
+      '</div>';
+  }).join('');
+  return html;
+}
+
+// On All, a line at the top points to each module's results.
+function moduleSearchSummaryHtml(pane){
+  var ms = pane.moduleSearch || {};
+  return (moduleRegistry.searches || []).map(function(s){
+    var r = ms[s.key];
+    if (!r || !r.results.length) return '';
+    return '<button type="button" class="module-search-summary" data-show-filter="' + escapeHtml(s.key) + '">' +
+      r.results.length + (r.results.length >= 100 ? '+' : '') + ' result' + (r.results.length === 1 ? '' : 's') + ' in ' + escapeHtml(s.label) + ' ›</button>';
+  }).join('');
+}
+
+function openModuleSearchResult(paneIndex, key, idx, newTabForced){
+  var pane = panes[paneIndex];
+  var ms = (pane.moduleSearch || {})[key];
+  var r = ms && ms.results[idx];
+  if (!r) return;
+  var tab = getTab(pane.tabId);
+  var hasContent = !!(tab && (tab.refs || tab.doc));
+  var newTab = newTabForced || (hasContent && !!pane.searchFromSidebar);
+  if (isMobileLayout()){
+    if (newTab && tab) tab.reopenSidebarOnMobile = true;
+    autoCloseSearchSidebar(paneIndex);
+  }
+  openModuleDocument(paneIndex, ms.moduleId, r.ref, { newTab: newTab });
+}
+
 // mode === 'xrefs' shares the tab-switch entry point above but derives
 // its target from the reading pane's own state rather than a remembered
 // word: exactly one verse selected (pane.selectedVerses — see
@@ -6926,15 +7488,20 @@ async function runSearch(queryStr, paneIndex, fromSidebar){
     updateSidebarSearchClearBtn(paneIndex);
   }
   renderSearchResults(paneIndex);
+  // Modules search alongside (their results never fail the Bible search).
+  var moduleSearchPromise = (moduleRegistry.searches || []).length ? runModuleSearches(queryStr) : Promise.resolve(null);
   try {
     var results = await runSearchQuery(queryStr, paneIndex);
+    var moduleResults = await moduleSearchPromise;
     // If the box changed again (or the tab was switched) before this resolved, drop the stale results.
     if (pane.tabId !== searchTabId || pane.lastSearchQuery !== queryStr) return;
     pane.searchResults = results;
+    pane.moduleSearch = moduleResults;
   } catch (err){
     console.error(err);
     if (pane.tabId !== searchTabId || pane.lastSearchQuery !== queryStr) return;
     pane.searchResults = [];
+    pane.moduleSearch = await moduleSearchPromise;
     showToast('Search failed: ' + err.message);
   } finally {
     if (pane.tabId === searchTabId){
@@ -6965,7 +7532,7 @@ async function openSearchResult(result, mode, paneIndex){
   var tab = getTab(pane.tabId);
   if (!tab) return;
   var searchTranslationId = currentTabTranslationId(paneIndex);
-  var openInNewTab = !!tab.refs && (
+  var openInNewTab = !!(tab.refs || tab.doc) && (
     pane.sidebarMode === 'occurrences' ||
     pane.sidebarMode === 'xrefs' ||
     (pane.sidebarMode === 'search' && !!pane.searchFromSidebar)
@@ -7026,6 +7593,8 @@ async function openSearchResult(result, mode, paneIndex){
       return;
     }
     tab.refs = [ref];
+    tab.doc = null;
+    tab.docData = null;
     var summary = renderPaneContent([ref], pane, tab);
     tab.currentRefState = summary || tab.currentRefState;
     updateCopyrightFooter(pane, tab);
@@ -7069,6 +7638,21 @@ document.addEventListener('click', function(e){
     if (d && d.classList && d.classList.contains('lex-family-entry')) panes[paneIndex].lexFamilyOpen[d.getAttribute('data-strong')] = d.open;
   }, true);
   sidebarBodyEl.addEventListener('click', function(e){
+    // Module search: a result opens its document; the "N results in …" line on All shows that module's filter.
+    var moduleCard = e.target.closest('.module-result-card');
+    if (moduleCard){
+      state.focusedPaneIndex = paneIndex;
+      updatePaneFocusStyling();
+      openModuleSearchResult(paneIndex, moduleCard.getAttribute('data-module-key'), parseInt(moduleCard.getAttribute('data-module-idx'), 10), e.ctrlKey || e.metaKey);
+      return;
+    }
+    var showFilter = e.target.closest('[data-show-filter]');
+    if (showFilter){
+      setTestamentFilter(panes[paneIndex], showFilter.getAttribute('data-show-filter'));
+      renderSearchResults(paneIndex);
+      sidebarBodyEl.scrollTop = 0;
+      return;
+    }
     // Bible references inside a lexicon entry (Thayer, BDB, etc. — see
     // renderLexiconSidebar's linkifyReferences call) open in this same
     // pane, just like a search result would — stopPropagation keeps the
@@ -8675,6 +9259,7 @@ function makePane(i){
     searchResults: [],
     lastSearchQuery: '',
     testamentFilter: 'all',
+    moduleSearch: null,     // module search results for lastSearchQuery (see runModuleSearches)
     searchSidebarOpen: false,
     searching: false,
     sidebarMode: 'search',
@@ -9441,7 +10026,13 @@ function makeTab(translationId, paneIndex){
     // another tab (result/xref click) is created with a copy of that
     // tab's sidebar here instead (see cloneSidebarState); the "+" button
     // leaves it null on purpose so that tab starts fresh.
-    sidebarState: null
+    sidebarState: null,
+    // A module document shown instead of Bible text: { moduleId, ref, title }
+    // (persisted), with the fetched document in docData (not persisted). See
+    // MODULE DOCUMENTS AND SEARCH.
+    doc: null,
+    docData: null,
+    docScrollToFocus: false
   };
 }
 // All tabs owned by a given pane's strip, in tab-strip display order.
@@ -10327,6 +10918,7 @@ function renderCompareRangesInto(refs, pane, translationIds, alignVersification)
 // at the tab's primary translation for anything else that reads them
 // (e.g. the copyright footer, chapter nav) once rendering is done.
 function renderPaneContent(refs, pane, tab){
+  paneCols[pane.index].classList.remove('showing-doc');
   if (tab.compareMode && tab.compareTranslationIds && tab.compareTranslationIds.length){
     var summary = renderCompareRangesInto(refs, pane, tab.compareTranslationIds, !!tab.alignVersification);
     var primaryCache = translationCache(tab.compareTranslationIds[0]);
@@ -10394,6 +10986,7 @@ function showPlaceholder(pane, tab){
   }
 
   parkHeadingActionButtons(pane);
+  paneCols[pane.index].classList.remove('showing-doc');
   pane.bibleTextEl.innerHTML = html;
   pane.footnotes = [];
   pane.copyrightEl.hidden = true;
@@ -10403,7 +10996,7 @@ function showPlaceholder(pane, tab){
 function refreshEmptyPanes(){
   panes.forEach(function(pane){
     var tab = getTab(pane.tabId);
-    if (tab && !tab.refs) showPlaceholder(pane, tab);
+    if (tab && !tab.refs && !tab.doc) showPlaceholder(pane, tab);
   });
 }
 
@@ -10438,7 +11031,13 @@ async function renderTabIntoPane(tabId, paneIndex){
   pane.tabId = tabId;
   touchMru(tabId);
 
-  if (!tab.refs){
+  var docFocusEl = null;
+  if (tab.doc){
+    tab.currentRefState = null;
+    docFocusEl = await renderDocTabInto(pane, tab);
+    if (pane.tabId !== tabId) return;   // another tab was shown while this one loaded
+    recordTabHistory(tab);
+  } else if (!tab.refs){
     showPlaceholder(pane, tab);
     tab.currentRefState = null;
   } else {
@@ -10465,7 +11064,13 @@ async function renderTabIntoPane(tabId, paneIndex){
     recordTabHistory(tab);
     warmNextChapter(tab);
   }
-  pane.scrollEl.scrollTop = tab.scrollTop || 0;
+  if (tab.doc && tab.docScrollToFocus){
+    // A document just opened: start at the passage asked for, or the top.
+    tab.docScrollToFocus = false;
+    if (docFocusEl) scrollPaneTo(pane, docFocusEl); else pane.scrollEl.scrollTop = 0;
+  } else {
+    pane.scrollEl.scrollTop = tab.scrollTop || 0;
+  }
 
   // Keep an open Xrefs tab in step with whatever just got rendered —
   // chapter navigation (or a placeholder tab going away) changes "the
@@ -10796,6 +11401,11 @@ async function doSearch(paneIndex, opts){
   var val = pane.refInputEl.value.trim();
   if (!val) return;
   if (!state.loaded){ showToast('The Bible database hasn\u2019t finished loading yet.'); return; }
+  // Anything that isn't plainly a Bible reference goes to the modules that
+  // read references of their own first ("AH 3.3.2" -> Irenaeus).
+  if (referenceModules().length && !(await sidebarInputAsReference(val, paneIndex))){
+    if (await tryOpenTypedModuleReference(val, paneIndex, opts)) return;
+  }
   var parsed = parseReferenceList(val);
   if (!parsed.refs.length){
     // Nothing in the box parsed as a reference at all — treat the whole
@@ -10813,6 +11423,8 @@ async function doSearch(paneIndex, opts){
   if (!tab) return;
   var translationId = await resolveTranslationForRef(tab.translationId || state.activeTranslationId, parsed.refs[0]);
   tab.translationId = translationId;
+  tab.doc = null;
+  tab.docData = null;
 
   try {
     await loadRefsWithSpinner(pane, tab, parsed.refs);
@@ -11607,6 +12219,7 @@ async function findAdjacentChapter(translationId, bookKey, chapter, direction){
 async function goChapter(direction, paneIndex){
   var pane = panes[paneIndex];
   var tab = getTab(pane.tabId);
+  if (tab && tab.doc){ goDocument(direction, paneIndex); return; }
   if (!tab || !tab.currentRefState) return;
   var cur = tab.currentRefState;
   if (cur.isList){
@@ -11684,6 +12297,11 @@ async function applyNavRef(ref, pane, tab){
 function updateNavButtons(paneIndex){
   var pane = panes[paneIndex];
   var tab = getTab(pane.tabId);
+  if (tab && tab.doc){
+    pane.prevBtnEl.disabled = !(tab.docData && tab.docData.prev);
+    pane.nextBtnEl.disabled = !(tab.docData && tab.docData.next);
+    return;
+  }
   var enabled = !!state.loaded && !!tab && !!tab.currentRefState && !tab.currentRefState.isList;
   pane.prevBtnEl.disabled = !enabled;
   pane.nextBtnEl.disabled = !enabled;
@@ -11715,6 +12333,7 @@ function snapshotTabNav(tab){
     compareTranslationIds: tab.compareTranslationIds.slice(),
     alignVersification: tab.alignVersification,
     label: tab.label,
+    doc: tab.doc ? { moduleId: tab.doc.moduleId, ref: tab.doc.ref, title: tab.doc.title } : null,
     coalesceKey: null
   };
 }
@@ -11724,10 +12343,11 @@ function tabNavSnapshotsEqual(a, b){
     a.compareMode === b.compareMode &&
     a.alignVersification === b.alignVersification &&
     JSON.stringify(a.refs) === JSON.stringify(b.refs) &&
+    JSON.stringify(a.doc ? [a.doc.moduleId, a.doc.ref] : null) === JSON.stringify(b.doc ? [b.doc.moduleId, b.doc.ref] : null) &&
     JSON.stringify(a.compareTranslationIds) === JSON.stringify(b.compareTranslationIds);
 }
 function recordTabHistory(tab, opts){
-  if (!tab || tab.navigatingHistory || !tab.refs) return;
+  if (!tab || tab.navigatingHistory || (!tab.refs && !tab.doc)) return;
   opts = opts || {};
   var snapshot = snapshotTabNav(tab);
   snapshot.coalesceKey = opts.coalesceKey || null;
@@ -11771,6 +12391,8 @@ function goTabHistory(paneIndex, direction){
   tab.compareTranslationIds = snap.compareTranslationIds.slice();
   tab.alignVersification = snap.alignVersification;
   tab.label = snap.label;
+  tab.doc = snap.doc ? Object.assign({}, snap.doc) : null;
+  if (tab.doc) tab.docScrollToFocus = true;
 
   tab.navigatingHistory = true; // suppress re-recording while re-applying a past snapshot
   Promise.resolve(renderTabIntoPane(tab.id, paneIndex)).then(function(){
@@ -11834,6 +12456,26 @@ var popoverClose = document.getElementById('popoverClose');
 
 panes.forEach(function(pane){
   pane.bibleTextEl.addEventListener('click', function(e){
+    // A link to another part of a module document (contents, previous/next, up).
+    var docLink = e.target.closest('[data-doc-ref]');
+    if (docLink){
+      var docTab = getTab(pane.tabId);
+      if (docTab && docTab.doc){
+        e.preventDefault();
+        state.focusedPaneIndex = pane.index;
+        updatePaneFocusStyling();
+        openModuleDocument(pane.index, docTab.doc.moduleId, docLink.getAttribute('data-doc-ref'), { newTab: e.ctrlKey || e.metaKey });
+      }
+      return;
+    }
+    // A Bible reference in a module document is in standard numbering: open it in this pane, converted.
+    var docRef = e.target.closest('.doc-ref');
+    if (docRef){
+      e.preventDefault();
+      e.stopPropagation();
+      openVerseLinkEl(docRef, pane.index);
+      return;
+    }
     var licenseLink = e.target.closest('.license-link');
     if (licenseLink){
       e.preventDefault();
@@ -12365,7 +13007,8 @@ function openFootnotePopover(el, footnote){
 
   var html = '<button class="popover-close" id="popoverCloseInner" title="Close">×</button>';
   html += '<div class="pop-footnote-ref">' + escapeHtml(footnote.ref) + '</div>';
-  html += '<div class="pop-footnote-text">' + linkifyReferences(footnote.text) + '</div>';
+  // A module document's notes come with their links already built from plain text (see docTextHtml).
+  html += '<div class="pop-footnote-text">' + (footnote.html != null ? footnote.html : linkifyReferences(footnote.text)) + '</div>';
 
   popoverBody.innerHTML = html;
   document.getElementById('popoverCloseInner').addEventListener('click', hidePopover);
@@ -12374,6 +13017,7 @@ function openFootnotePopover(el, footnote){
   popover.hidden = false;
   trackPopoverScroll(el);
 
+  if (footnote.html != null) return;
   // OT references in the footnote: renumber / add the other Hebrew text
   // type's link. The popover may grow once that lands, so re-place it.
   var fnReady = upgradeOtRefLinks(
@@ -13686,6 +14330,8 @@ function buildSettingsPayload(){
           alignVersification: t.alignVersification,
           pane: t.pane,
           label: t.label,
+          // A module document (see MODULE DOCUMENTS AND SEARCH): reopened by asking the module again.
+          doc: t.doc ? { moduleId: t.doc.moduleId, ref: t.doc.ref, title: t.doc.title } : undefined,
           active: !!(panes[t.pane] && panes[t.pane].tabId === t.id)
         };
       })
@@ -13737,6 +14383,11 @@ function restoreSession(session){
     t.compareMode = !!saved.compareMode;
     t.compareTranslationIds = Array.isArray(saved.compareTranslationIds) ? saved.compareTranslationIds : [];
     t.alignVersification = !!saved.alignVersification;
+    if (saved.doc && typeof saved.doc.moduleId === 'string' && typeof saved.doc.ref === 'string' && saved.doc.ref){
+      t.doc = { moduleId: saved.doc.moduleId, ref: saved.doc.ref.slice(0, 300), title: typeof saved.doc.title === 'string' ? saved.doc.title.slice(0, 200) : '' };
+      t.refs = null;
+      t.compareMode = false;
+    }
     state.tabs.push(t);
     state.mru.push(t.id);
     if (saved.active || activeIdByPane[paneIndex] === undefined) activeIdByPane[paneIndex] = t.id;
@@ -14010,6 +14661,7 @@ function restoreSession(session){
     tab.translationId = newId;
     syncTranslationPickerLabel(pane.translationSelectEl);
     if (tab.refs) renderTabIntoPane(tab.id, paneIndex);
+    else if (tab.doc) scheduleSaveSettings();   // a module document stays as it is; its Bible links open in this translation
     else { showPlaceholder(pane, tab); scheduleSaveSettings(); }
     refreshOccurrencesForTranslation(paneIndex);
     refreshXrefsForTranslation(paneIndex);
