@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { createQueries } = require('./db-queries');
 const { createModuleHost } = require('./module-host');
 const { fontFaceCss } = require('./app-fonts');
+const { parseReferenceList } = require('./bible-refs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,6 +30,14 @@ const moduleHostReady = createModuleHost({ dirs: [modulesDir] })
   .catch((err) => { console.error('Modules disabled:', err); return null; });
 
 app.use(express.json({ limit: '100kb' }));
+
+/* Other sites may read the API (embed.js shows passages and Fathers quotes
+   in popups on any page). Only GET: everything it returns is public and
+   read-only, and with no preflight allowed a page elsewhere can't POST. */
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') res.set('Access-Control-Allow-Origin', '*');
+  next();
+});
 app.use('/modules', (req, res) => res.status(404).end());
 app.use(express.static(__dirname));
 
@@ -303,7 +312,25 @@ async function moduleCall(req, res, args) {
     sendError(res, err);
   }
 }
+// GET /api/passage?r=John+3:16-18&t=HFB
+// Plain verse text for any references the address bar accepts (standard
+// numbering), in one translation (default HFB). For embed.js's popups.
+app.get('/api/passage', (req, res) => {
+  try {
+    const r = typeof req.query.r === 'string' ? req.query.r.slice(0, 200) : '';
+    const parsed = parseReferenceList(r);
+    if (!parsed.refs.length) return res.status(400).json({ ok: false, error: `Not a Bible reference: ${r}` });
+    const t = typeof req.query.t === 'string' && req.query.t ? req.query.t.slice(0, 20) : 'HFB';
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ ok: true, ...queries.getPassage(t, parsed.refs.slice(0, 10)) });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 app.get('/api/m/:id/:op', (req, res) => {
+  // Module answers don't change while the server runs (it restarts on deploy).
+  res.set('Cache-Control', 'public, max-age=3600');
   let args = null;
   if (typeof req.query.a === 'string') {
     try { args = JSON.parse(req.query.a); } catch (e) { return res.status(400).json({ ok: false, error: 'a= must be JSON' }); }

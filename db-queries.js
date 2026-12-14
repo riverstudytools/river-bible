@@ -747,6 +747,16 @@ function createQueries(db) {
     // before the column existed) — the overwhelming majority of
     // translations are English/KJV-numbered, so that's the safe default
     // rather than guessing 'LXX' or 'VUL'.
+    translationByCode: db.prepare(
+      'SELECT id, code, name' + (hasCopyrightCols ? ', copyright_short' : '') +
+      ' FROM translations WHERE lower(code) = lower(?)'
+    ),
+    bookByName: db.prepare('SELECT id, name, testament FROM books WHERE lower(name) = ?'),
+    passageVerses: verseTextReady ? db.prepare(
+      'SELECT chapter, verse, text FROM verse_text WHERE translation_id = ? AND book_id = ? ' +
+      '  AND chapter * 1000 + verse BETWEEN ? AND ? ORDER BY chapter, verse LIMIT ?'
+    ) : null,
+
     translationVersification: hasVersificationCol ? db.prepare(
       'SELECT versification FROM translations WHERE id = ?'
     ) : null,
@@ -1303,6 +1313,55 @@ function createQueries(db) {
     // throughout. Rows are marked `approximate` in that case, which the
     // client already surfaces via the `.xref-altref.approximate` style
     // used in compare mode.
+    /* Plain verse text for parsed references (bible-refs.js parseReferenceList),
+       for the embed script's popups. The references are in standard (English)
+       numbering, as people cite them; for a translation whose Old Testament
+       is numbered otherwise (HFB, Brenton: LXX) each end is converted first,
+       so "Psalm 23" shows the shepherd psalm, not LXX Psalm 23. */
+    getPassage(translationCode, refs, maxVerses = 200) {
+      if (!verseTextReady) throw httpError('Verse text is not available', 503);
+      const t = stmts.translationByCode.get(String(translationCode || ''));
+      if (!t) throw httpError(`No translation with the code ${translationCode}`, 404);
+      const display = translationVersification(t.id);
+      let left = maxVerses, truncated = false;
+      const passages = refs.map((ref) => {
+        const book = stmts.bookByName.get(ref.bookKey);
+        if (!book) return { ref, verses: [], error: `${ref.book} is not in ${t.code}` };
+        let lo = ref.startKey, hi = ref.endKey, approximate = false;
+        if (book.testament === 'OT' && display !== PIVOT_VERSIFICATION) {
+          const idx = buildVersificationIndex(versificationReady ? queries.getVersificationLinks(ref.bookKey) : []);
+          const end = (key, isEnd) => {
+            const c = Math.floor(key / 1000), v = key % 1000;
+            if ((isEnd && v === 999) || (!isEnd && v === 1 && ref.endKey % 1000 === 999)) {
+              return convertChapter(idx, c, PIVOT_VERSIFICATION, display) * 1000 + v;
+            }
+            const r = convertVerse(idx, c, v, PIVOT_VERSIFICATION, display);
+            if (!r) return null;
+            if (r.approximate) approximate = true;
+            return r.chapter * 1000 + (isEnd && r.verseEnd != null ? r.verseEnd : r.verse);
+          };
+          const a = end(lo, false), b = end(hi, true);
+          if (a == null || b == null) return { ref, verses: [], error: `${t.code} has no equivalent of this passage` };
+          lo = Math.min(a, b); hi = Math.max(a, b);
+        }
+        const verses = left > 0 ? stmts.passageVerses.all(t.id, book.id, lo, hi, left + 1) : [];
+        if (verses.length > left) { verses.length = left; truncated = true; }
+        left -= verses.length;
+        const out = { ref, verses };
+        if (!verses.length && !truncated && left > 0) out.error = `${t.code} has no text for this passage`;
+        if (lo !== ref.startKey || hi !== ref.endKey) {
+          out.numbered = { chapter: Math.floor(lo / 1000), verse: lo % 1000, versification: display };
+        }
+        if (approximate) out.approximate = true;
+        return out;
+      });
+      return {
+        translation: { code: t.code, name: t.name, copyright: t.copyright_short || '' },
+        passages,
+        truncated,
+      };
+    },
+
     getCrossReferences(translationId, bookKey, chapter, fromVerse, toVerse) {
       if (!xrefsReady) throw httpError('Cross-reference data is not available', 503);
       const ch = requireInt(chapter, 'chapter');
