@@ -430,33 +430,8 @@ numbers	MT	30	13	LXX	30:14
 numbers	MT	30	14	LXX	30:15
 numbers	MT	30	15	LXX	30:16
 numbers	MT	30	16	LXX	30:17
-numbers	MT	33	21	LXX	--
-numbers	MT	33	22	LXX	--
-numbers	MT	33	23	LXX	--
-numbers	MT	33	24	LXX	--
-numbers	MT	33	25	LXX	--
-numbers	MT	33	26	LXX	--
-numbers	MT	33	27	LXX	--
-numbers	MT	33	28	LXX	--
-numbers	MT	33	29	LXX	--
-numbers	MT	33	30	LXX	33:21
-numbers	MT	33	31	LXX	33:22
-numbers	MT	33	32	LXX	--
-numbers	MT	33	33	LXX	--
-numbers	MT	33	34	LXX	33:23
-numbers	MT	33	35	LXX	33:34-35
 numbers	LXX	21	19	MT	21:19-20
 numbers	LXX	27	3	MT	27:3-4
-numbers	LXX	33	24	MT	--
-numbers	LXX	33	25	MT	--
-numbers	LXX	33	26	MT	--
-numbers	LXX	33	27	MT	--
-numbers	LXX	33	28	MT	--
-numbers	LXX	33	29	MT	--
-numbers	LXX	33	30	MT	--
-numbers	LXX	33	31	MT	--
-numbers	LXX	33	32	MT	--
-numbers	LXX	33	33	MT	--
 deuteronomy	MT	12	32	LXX	13:1
 deuteronomy	MT	13	1	LXX	13:2
 deuteronomy	MT	13	2	LXX	13:3
@@ -520,8 +495,6 @@ joshua	MT	9	2	LXX	--
 joshua	MT	10	15	LXX	--
 joshua	MT	10	43	LXX	--
 joshua	MT	13	33	LXX	--
-joshua	MT	19	1	LXX	19:1-2
-joshua	MT	19	2	LXX	--
 joshua	MT	20	4	LXX	--
 joshua	MT	20	5	LXX	--
 joshua	MT	20	6	LXX	--
@@ -634,8 +607,7 @@ joshua	LXX	9	2	MT	8:31-32
 2 samuel	MT	19	41	LXX	19:42
 2 samuel	MT	19	42	LXX	19:43
 2 samuel	MT	19	43	LXX	19:44
-2 samuel	MT	23	28	LXX	--
-2 samuel	MT	23	29	LXX	23:28
+2 samuel	MT	23	29	LXX	--
 2 samuel	MT	23	30	LXX	--
 2 samuel	MT	23	31	LXX	23:29
 1 kings	MT	3	1	LXX	--
@@ -1468,15 +1440,10 @@ nehemiah	MT	12	5	LXX	--
 nehemiah	MT	12	6	LXX	--
 nehemiah	MT	12	38	LXX	--
 nehemiah	MT	12	40	LXX	--
-nehemiah	MT	12	41	LXX	12:42
-nehemiah	MT	12	42	LXX	--
+nehemiah	MT	12	41	LXX	--
 nehemiah	LXX	7	67	MT	7:67-68
-job	MT	6	17	LXX	6:18
 job	MT	6	18	LXX	6:19
 job	MT	6	19	LXX	--
-job	MT	9	14	LXX	--
-job	MT	9	15	LXX	9:14
-job	MT	9	16	LXX	9:15-16
 job	MT	11	2	LXX	11:3
 job	MT	11	3	LXX	--
 job	MT	22	2	LXX	22:3
@@ -1484,10 +1451,8 @@ job	MT	23	13	LXX	--
 job	MT	23	14	LXX	23:13
 job	MT	31	10	LXX	31:10-11
 job	MT	31	11	LXX	--
-job	MT	32	21	LXX	32:22
+job	MT	32	21	LXX	32:21-22
 job	MT	32	22	LXX	--
-job	MT	34	20	LXX	--
-job	MT	34	21	LXX	34:20
 job	MT	35	3	LXX	--
 job	MT	36	16	LXX	36:17
 job	MT	39	23	LXX	--
@@ -1526,12 +1491,10 @@ job	MT	41	31	LXX	41:23
 job	MT	41	32	LXX	41:24
 job	MT	41	33	LXX	41:25
 job	MT	41	34	LXX	41:26
-job	LXX	6	17	MT	--
+job	LXX	6	18	MT	--
 job	LXX	11	2	MT	--
 job	LXX	22	2	MT	--
 job	LXX	22	3	MT	22:2-3
-job	LXX	32	21	MT	--
-job	LXX	34	21	MT	--
 job	LXX	36	16	MT	--
 job	LXX	36	17	MT	36:16-17
 psalms	MT	3	1	LXX	3:2
@@ -4068,11 +4031,7 @@ proverbs	MT	20	21	LXX	--
 proverbs	MT	20	22	LXX	--
 proverbs	MT	21	5	LXX	--
 proverbs	MT	22	6	LXX	--
-proverbs	MT	23	2	LXX	--
-proverbs	MT	23	3	LXX	23:2
 proverbs	MT	23	23	LXX	--
-proverbs	MT	24	8	LXX	--
-proverbs	MT	24	9	LXX	24:8-9
 proverbs	MT	30	1	LXX	--
 proverbs	MT	30	2	LXX	--
 proverbs	MT	30	3	LXX	--
@@ -4119,7 +4078,6 @@ proverbs	MT	31	26	LXX	31:27
 proverbs	MT	31	27	LXX	31:26
 proverbs	LXX	7	6	MT	7:6-7
 proverbs	LXX	15	32	MT	15:31-32
-proverbs	LXX	23	3	MT	--
 ecclesiastes	MT	5	1	LXX	4:17
 ecclesiastes	MT	5	2	LXX	5:1
 ecclesiastes	MT	5	3	LXX	5:2
@@ -4157,8 +4115,6 @@ song of solomon	MT	7	13	LXX	7:14
 isaiah	MT	2	22	LXX	--
 isaiah	MT	3	20	LXX	3:19
 isaiah	MT	3	21	LXX	3:20
-isaiah	MT	3	22	LXX	3:21
-isaiah	MT	3	23	LXX	3:22-23
 isaiah	MT	9	1	LXX	8:23
 isaiah	MT	9	2	LXX	9:1
 isaiah	MT	9	3	LXX	9:2
@@ -4181,9 +4137,6 @@ isaiah	MT	9	19	LXX	9:18
 isaiah	MT	9	20	LXX	9:19
 isaiah	MT	9	21	LXX	9:20
 isaiah	MT	14	7	LXX	14:6
-isaiah	MT	25	3	LXX	25:2
-isaiah	MT	25	4	LXX	25:3
-isaiah	MT	25	5	LXX	25:4
 isaiah	MT	56	12	LXX	--
 isaiah	MT	64	1	LXX	63:19
 isaiah	MT	64	2	LXX	64:1
@@ -4198,10 +4151,9 @@ isaiah	MT	64	10	LXX	64:9
 isaiah	MT	64	11	LXX	64:10
 isaiah	MT	64	12	LXX	64:11
 isaiah	LXX	3	19	MT	3:19-20
+isaiah	LXX	3	21	MT	--
 isaiah	LXX	14	6	MT	14:6-7
 isaiah	LXX	14	7	MT	--
-isaiah	LXX	25	2	MT	25:2-3
-isaiah	LXX	25	5	MT	--
 isaiah	LXX	63	19	MT	63:19-64:1
 jeremiah	MT	2	1	LXX	--
 jeremiah	MT	7	1	LXX	7:2

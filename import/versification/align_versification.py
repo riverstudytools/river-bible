@@ -365,6 +365,29 @@ def learn_dictionary(pairs, min_pair=3, min_dice=0.12, topn=3, max_df=0.08):
         out[s] = [(p, d / top) for d, p in lst[:topn] if d >= 0.5 * top]
     return out
 
+def same_number_prior(S, tgt, piv, weight=0.12, margin=0.05):
+    """Most verses keep their number across editions. Where the words can't
+    tell verses apart (an itinerary: every "departed from X, encamped in Y"
+    scores the same against every other, since Brenton spells the names the
+    Greek way, Mathecca for Mithcah), prefer the same chapter:verse. Only
+    where BOTH verses are ambiguous (best match within `margin` of the
+    runner-up): a verse with one clear match elsewhere (Daniel 3:24 = LXX
+    3:91) must not be pulled back to its old number."""
+    def ambiguous(M):
+        if M.shape[1] < 2:
+            return np.ones(M.shape[0], dtype=bool)
+        top2 = -np.partition(-M, 1, axis=1)[:, :2]
+        return (top2[:, 0] - top2[:, 1]) < margin
+    amb_row, amb_col = ambiguous(S), ambiguous(S.T)
+    pos = {key: k for k, (key, _) in enumerate(piv)}
+    out = S.copy()
+    for b, (key, _) in enumerate(tgt):
+        k = pos.get(key)
+        if k is not None and amb_row[b] and amb_col[k]:
+            out[b, k] += weight
+    return out
+
+
 def title_bonus(pivot_book, tgt):
     """LXX editions number most Psalm titles as verses 1-2 of their own;
     the pivot (WEB) has no titles. Make leaving those slots unmatched a
@@ -628,7 +651,7 @@ def main():
     t0 = time.time()
     for (book, pb), (piv, tgt) in texts.items():
         S = sim_matrix([t for _, t in tgt], [t for _, t in piv], dictionary)
-        for b, k in enumerate(viterbi(S, null_bonus=title_bonus(pb, tgt))):
+        for b, k in enumerate(viterbi(same_number_prior(S, tgt, piv), null_bonus=title_bonus(pb, tgt))):
             if k is not None and S[b, k] >= 0.25:
                 pairs.append((tgt[b][1], piv[k][1]))
     lex2 = learn_dictionary(pairs)
@@ -645,7 +668,7 @@ def main():
     for (book, pb), (piv, tgt) in texts.items():
         t0 = time.time()
         S = sim_matrix([t for _, t in tgt], [t for _, t in piv], dictionary)
-        path = reorder_locally(viterbi(S, null_bonus=title_bonus(pb, tgt)), S)
+        path = reorder_locally(viterbi(same_number_prior(S, tgt, piv), null_bonus=title_bonus(pb, tgt)), S)
         key = pb.lower()
         if os.environ.get('ALIGN_DEBUG', '').startswith(book + ':'):     # e.g. ALIGN_DEBUG=Psalms:5
             ch = int(os.environ['ALIGN_DEBUG'].split(':')[1])

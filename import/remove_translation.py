@@ -76,7 +76,10 @@ def remove_translation(con, code):
     db_builder.wipe_translation(con, translation_id)
 
     # 2. Clean up verse_text cache table if present
-    con.execute("DELETE FROM verse_text WHERE translation_id = ?", (translation_id,))
+    # (build_database.sh removes translations before build_search_index.py
+    # creates it, so it may not exist yet.)
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'verse_text'").fetchone():
+        con.execute("DELETE FROM verse_text WHERE translation_id = ?", (translation_id,))
 
     # 3. Delete translation row from translations table
     con.execute("DELETE FROM translations WHERE id = ?", (translation_id,))

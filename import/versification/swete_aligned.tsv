@@ -53,8 +53,7 @@ exodus	MT	25	30	SWETE	25:29
 exodus	MT	25	31	SWETE	25:30
 exodus	MT	25	32	SWETE	25:31
 exodus	MT	25	33	SWETE	25:32
-exodus	MT	25	34	SWETE	25:33
-exodus	MT	25	35	SWETE	25:34-35
+exodus	MT	25	34	SWETE	25:33-34
 exodus	MT	28	23	SWETE	28:24
 exodus	MT	28	26	SWETE	28:25
 exodus	MT	28	27	SWETE	--
@@ -78,12 +77,12 @@ exodus	MT	35	8	SWETE	--
 exodus	MT	35	9	SWETE	35:8
 exodus	MT	35	10	SWETE	35:9
 exodus	MT	35	11	SWETE	35:10
-exodus	MT	35	12	SWETE	35:11-12
+exodus	MT	35	12	SWETE	35:11
 exodus	MT	35	13	SWETE	35:15
 exodus	MT	35	14	SWETE	35:16
-exodus	MT	35	15	SWETE	35:14
+exodus	MT	35	15	SWETE	--
 exodus	MT	35	16	SWETE	35:17
-exodus	MT	35	17	SWETE	--
+exodus	MT	35	17	SWETE	35:12
 exodus	MT	35	18	SWETE	--
 exodus	MT	35	19	SWETE	35:18
 exodus	MT	36	8	SWETE	--
@@ -258,6 +257,7 @@ exodus	SWETE	28	24	MT	28:23-24
 exodus	SWETE	28	25	MT	28:25-26
 exodus	SWETE	28	26	MT	28:29-30
 exodus	SWETE	35	13	MT	--
+exodus	SWETE	35	14	MT	--
 exodus	SWETE	35	19	MT	--
 exodus	SWETE	38	11	MT	37:14-15
 exodus	SWETE	38	13	MT	37:17-18
@@ -313,15 +313,9 @@ leviticus	MT	7	35	SWETE	7:25
 leviticus	MT	7	36	SWETE	7:26
 leviticus	MT	7	37	SWETE	7:27
 leviticus	MT	7	38	SWETE	7:28
-leviticus	MT	11	14	SWETE	--
-leviticus	MT	11	15	SWETE	11:14
+leviticus	MT	11	15	SWETE	--
 leviticus	MT	11	16	SWETE	11:15
-leviticus	MT	11	17	SWETE	11:15
-leviticus	MT	22	24	SWETE	--
-leviticus	MT	22	25	SWETE	22:24-25
-leviticus	SWETE	11	15	MT	11:16-17
 leviticus	SWETE	11	16	MT	--
-leviticus	SWETE	11	17	MT	--
 numbers	MT	1	24	SWETE	1:36
 numbers	MT	1	25	SWETE	1:37
 numbers	MT	1	26	SWETE	1:24
@@ -336,8 +330,6 @@ numbers	MT	1	34	SWETE	1:32
 numbers	MT	1	35	SWETE	1:33
 numbers	MT	1	36	SWETE	1:34
 numbers	MT	1	37	SWETE	1:35
-numbers	MT	10	27	SWETE	10:27-28
-numbers	MT	10	28	SWETE	--
 numbers	MT	12	16	SWETE	13:1
 numbers	MT	13	1	SWETE	13:2
 numbers	MT	13	2	SWETE	13:3
@@ -401,12 +393,10 @@ numbers	MT	26	40	SWETE	26:44
 numbers	MT	26	41	SWETE	26:45
 numbers	MT	26	42	SWETE	26:46
 numbers	MT	26	43	SWETE	26:47
-numbers	MT	26	44	SWETE	26:48
-numbers	MT	26	45	SWETE	26:49
+numbers	MT	26	44	SWETE	26:28
+numbers	MT	26	45	SWETE	26:29
 numbers	MT	26	46	SWETE	26:30
 numbers	MT	26	47	SWETE	26:31
-numbers	MT	26	48	SWETE	--
-numbers	MT	26	49	SWETE	26:50
 numbers	MT	29	40	SWETE	30:1
 numbers	MT	30	1	SWETE	30:2
 numbers	MT	30	2	SWETE	30:3
@@ -430,9 +420,6 @@ numbers	SWETE	26	24	MT	--
 numbers	SWETE	26	25	MT	--
 numbers	SWETE	26	26	MT	--
 numbers	SWETE	26	27	MT	--
-numbers	SWETE	26	28	MT	--
-numbers	SWETE	26	29	MT	--
-numbers	SWETE	26	50	MT	26:49-50
 deuteronomy	MT	5	17	SWETE	--
 deuteronomy	MT	5	18	SWETE	5:17
 deuteronomy	MT	14	13	SWETE	--
@@ -452,8 +439,6 @@ deuteronomy	MT	14	26	SWETE	14:25
 deuteronomy	MT	14	27	SWETE	14:26
 deuteronomy	MT	14	28	SWETE	14:27
 deuteronomy	MT	14	29	SWETE	14:28
-deuteronomy	MT	18	17	SWETE	--
-deuteronomy	MT	18	18	SWETE	18:17-18
 deuteronomy	MT	23	2	SWETE	23:1
 deuteronomy	MT	23	12	SWETE	--
 deuteronomy	MT	25	15	SWETE	25:14
@@ -497,37 +482,10 @@ joshua	MT	9	25	SWETE	9:31
 joshua	MT	9	26	SWETE	9:32
 joshua	MT	9	27	SWETE	9:33
 joshua	MT	10	15	SWETE	--
-joshua	MT	10	42	SWETE	13:1
-joshua	MT	10	43	SWETE	10:42
-joshua	MT	12	11	SWETE	--
-joshua	MT	12	12	SWETE	--
-joshua	MT	12	13	SWETE	--
-joshua	MT	12	14	SWETE	--
-joshua	MT	12	15	SWETE	--
-joshua	MT	12	16	SWETE	--
-joshua	MT	12	17	SWETE	--
-joshua	MT	12	18	SWETE	--
-joshua	MT	12	19	SWETE	--
-joshua	MT	12	20	SWETE	--
+joshua	MT	10	43	SWETE	--
 joshua	MT	12	21	SWETE	--
-joshua	MT	12	22	SWETE	--
-joshua	MT	12	23	SWETE	--
-joshua	MT	12	24	SWETE	--
-joshua	MT	13	1	SWETE	--
-joshua	MT	13	2	SWETE	--
-joshua	MT	13	3	SWETE	13:2-3
+joshua	MT	12	22	SWETE	12:21
 joshua	MT	13	33	SWETE	--
-joshua	MT	15	22	SWETE	--
-joshua	MT	15	23	SWETE	--
-joshua	MT	15	24	SWETE	--
-joshua	MT	15	25	SWETE	--
-joshua	MT	15	26	SWETE	--
-joshua	MT	15	27	SWETE	--
-joshua	MT	15	28	SWETE	--
-joshua	MT	15	29	SWETE	--
-joshua	MT	15	30	SWETE	--
-joshua	MT	15	31	SWETE	--
-joshua	MT	15	32	SWETE	15:24
 joshua	MT	19	1	SWETE	19:1-2
 joshua	MT	19	2	SWETE	--
 joshua	MT	20	4	SWETE	--
@@ -536,31 +494,7 @@ joshua	MT	20	6	SWETE	--
 joshua	SWETE	8	12	MT	8:12-13
 joshua	SWETE	9	1	MT	--
 joshua	SWETE	9	2	MT	--
-joshua	SWETE	12	11	MT	--
-joshua	SWETE	12	12	MT	--
-joshua	SWETE	12	13	MT	--
-joshua	SWETE	12	14	MT	--
-joshua	SWETE	12	15	MT	--
-joshua	SWETE	12	16	MT	--
-joshua	SWETE	12	17	MT	--
-joshua	SWETE	12	18	MT	--
-joshua	SWETE	12	19	MT	--
-joshua	SWETE	12	20	MT	--
-joshua	SWETE	12	21	MT	--
-joshua	SWETE	12	23	MT	--
-joshua	SWETE	12	24	MT	--
-joshua	SWETE	15	22	MT	--
-joshua	SWETE	15	23	MT	--
-joshua	SWETE	15	25	MT	--
-joshua	SWETE	15	26	MT	--
-joshua	SWETE	15	27	MT	--
-joshua	SWETE	15	28	MT	--
-joshua	SWETE	15	29	MT	--
-joshua	SWETE	15	30	MT	--
-joshua	SWETE	15	31	MT	--
-joshua	SWETE	15	32	MT	--
-1 samuel	MT	12	25	SWETE	--
-1 samuel	MT	13	1	SWETE	12:25
+1 samuel	MT	13	1	SWETE	--
 1 samuel	MT	17	12	SWETE	--
 1 samuel	MT	17	13	SWETE	--
 1 samuel	MT	17	14	SWETE	--
@@ -626,10 +560,8 @@ joshua	SWETE	15	32	MT	--
 1 samuel	MT	24	22	SWETE	24:23
 1 samuel	SWETE	18	9	MT	18:9-10
 1 samuel	SWETE	20	15	MT	20:15-16
-1 kings	MT	2	46	SWETE	--
-1 kings	MT	3	1	SWETE	2:46
-1 kings	MT	4	16	SWETE	--
-1 kings	MT	4	17	SWETE	4:16
+1 kings	MT	3	1	SWETE	4:31-32
+1 kings	MT	4	17	SWETE	4:19
 1 kings	MT	4	18	SWETE	4:17
 1 kings	MT	4	19	SWETE	4:18
 1 kings	MT	4	20	SWETE	--
@@ -874,9 +806,6 @@ joshua	SWETE	15	32	MT	--
 1 kings	MT	22	51	SWETE	22:52
 1 kings	MT	22	52	SWETE	22:53
 1 kings	MT	22	53	SWETE	22:54
-1 kings	SWETE	4	19	MT	--
-1 kings	SWETE	4	31	MT	--
-1 kings	SWETE	4	32	MT	--
 1 kings	SWETE	4	33	MT	--
 1 kings	SWETE	6	3	MT	--
 1 kings	SWETE	6	4	MT	--
@@ -909,60 +838,24 @@ joshua	SWETE	15	32	MT	--
 1 chronicles	MT	1	22	SWETE	--
 1 chronicles	MT	1	23	SWETE	--
 1 chronicles	MT	1	24	SWETE	1:17-24
-1 chronicles	MT	1	41	SWETE	1:42
-1 chronicles	MT	1	42	SWETE	--
-1 chronicles	MT	1	48	SWETE	1:50
-1 chronicles	MT	1	49	SWETE	1:51
-1 chronicles	MT	1	50	SWETE	1:51
-1 chronicles	MT	1	51	SWETE	1:52
+1 chronicles	MT	1	48	SWETE	1:47
 1 chronicles	MT	1	52	SWETE	--
+1 chronicles	MT	1	53	SWETE	1:52
+1 chronicles	MT	1	54	SWETE	1:53-54
 1 chronicles	MT	5	4	SWETE	5:4-5
 1 chronicles	MT	5	5	SWETE	--
 1 chronicles	MT	6	73	SWETE	6:72
 1 chronicles	MT	8	38	SWETE	--
 1 chronicles	MT	8	39	SWETE	8:38-39
 1 chronicles	MT	16	24	SWETE	16:23
-1 chronicles	SWETE	1	41	MT	--
-1 chronicles	SWETE	1	49	MT	--
-1 chronicles	SWETE	1	51	MT	1:49-50
+1 chronicles	SWETE	1	47	MT	1:47-48
 1 chronicles	SWETE	6	72	MT	6:72-73
 1 chronicles	SWETE	16	23	MT	16:23-24
 2 chronicles	MT	3	12	SWETE	3:11
 2 chronicles	MT	27	8	SWETE	--
 2 chronicles	SWETE	3	11	MT	3:11-12
 ezra	MT	2	39	SWETE	--
-ezra	MT	2	43	SWETE	--
-ezra	MT	2	44	SWETE	--
-ezra	MT	2	45	SWETE	--
-ezra	MT	2	46	SWETE	--
-ezra	MT	2	47	SWETE	--
-ezra	MT	2	48	SWETE	--
-ezra	MT	2	49	SWETE	--
-ezra	MT	2	50	SWETE	--
-ezra	MT	2	51	SWETE	--
-ezra	MT	2	52	SWETE	--
-ezra	MT	2	53	SWETE	--
-ezra	MT	2	54	SWETE	--
-ezra	MT	2	55	SWETE	--
-ezra	MT	2	56	SWETE	--
-ezra	MT	2	57	SWETE	--
-ezra	MT	2	58	SWETE	2:43
 ezra	MT	8	5	SWETE	8:4
-ezra	SWETE	2	44	MT	--
-ezra	SWETE	2	45	MT	--
-ezra	SWETE	2	46	MT	--
-ezra	SWETE	2	47	MT	--
-ezra	SWETE	2	48	MT	--
-ezra	SWETE	2	49	MT	--
-ezra	SWETE	2	50	MT	--
-ezra	SWETE	2	51	MT	--
-ezra	SWETE	2	52	MT	--
-ezra	SWETE	2	53	MT	--
-ezra	SWETE	2	54	MT	--
-ezra	SWETE	2	55	MT	--
-ezra	SWETE	2	56	MT	--
-ezra	SWETE	2	57	MT	--
-ezra	SWETE	2	58	MT	--
 ezra	SWETE	8	4	MT	8:4-5
 nehemiah	MT	3	7	SWETE	--
 nehemiah	MT	4	4	SWETE	4:4-5
@@ -970,42 +863,23 @@ nehemiah	MT	4	5	SWETE	4:6
 nehemiah	MT	4	6	SWETE	--
 nehemiah	MT	7	26	SWETE	--
 nehemiah	MT	7	27	SWETE	--
-nehemiah	MT	7	46	SWETE	--
-nehemiah	MT	7	47	SWETE	--
-nehemiah	MT	7	48	SWETE	--
-nehemiah	MT	7	49	SWETE	--
-nehemiah	MT	7	50	SWETE	--
-nehemiah	MT	7	51	SWETE	--
-nehemiah	MT	7	52	SWETE	--
-nehemiah	MT	7	53	SWETE	--
-nehemiah	MT	7	54	SWETE	--
-nehemiah	MT	7	55	SWETE	--
-nehemiah	MT	7	56	SWETE	7:46
 nehemiah	MT	7	68	SWETE	7:67
 nehemiah	MT	10	11	SWETE	--
 nehemiah	MT	11	16	SWETE	--
 nehemiah	MT	11	20	SWETE	--
 nehemiah	MT	11	21	SWETE	--
-nehemiah	MT	11	25	SWETE	11:30
 nehemiah	MT	11	26	SWETE	--
-nehemiah	MT	11	27	SWETE	--
+nehemiah	MT	11	27	SWETE	11:26
 nehemiah	MT	11	28	SWETE	--
-nehemiah	MT	11	29	SWETE	--
-nehemiah	MT	11	30	SWETE	--
-nehemiah	MT	11	31	SWETE	--
+nehemiah	MT	11	29	SWETE	11:27
 nehemiah	MT	11	32	SWETE	--
 nehemiah	MT	11	33	SWETE	--
 nehemiah	MT	11	34	SWETE	--
 nehemiah	MT	11	35	SWETE	--
-nehemiah	MT	11	36	SWETE	11:31-36
-nehemiah	MT	12	2	SWETE	--
-nehemiah	MT	12	3	SWETE	--
 nehemiah	MT	12	4	SWETE	--
 nehemiah	MT	12	5	SWETE	--
 nehemiah	MT	12	6	SWETE	--
 nehemiah	MT	12	9	SWETE	--
-nehemiah	MT	12	13	SWETE	--
-nehemiah	MT	12	14	SWETE	--
 nehemiah	MT	12	15	SWETE	--
 nehemiah	MT	12	16	SWETE	--
 nehemiah	MT	12	17	SWETE	--
@@ -1013,33 +887,14 @@ nehemiah	MT	12	18	SWETE	--
 nehemiah	MT	12	19	SWETE	--
 nehemiah	MT	12	20	SWETE	--
 nehemiah	MT	12	21	SWETE	--
-nehemiah	MT	12	22	SWETE	12:13
-nehemiah	MT	12	23	SWETE	12:22-23
 nehemiah	MT	12	38	SWETE	--
 nehemiah	MT	12	40	SWETE	--
 nehemiah	MT	12	41	SWETE	12:42
 nehemiah	MT	12	42	SWETE	--
-nehemiah	SWETE	7	47	MT	--
-nehemiah	SWETE	7	48	MT	--
-nehemiah	SWETE	7	49	MT	--
-nehemiah	SWETE	7	50	MT	--
-nehemiah	SWETE	7	51	MT	--
-nehemiah	SWETE	7	52	MT	--
-nehemiah	SWETE	7	53	MT	--
-nehemiah	SWETE	7	54	MT	--
-nehemiah	SWETE	7	55	MT	--
-nehemiah	SWETE	7	56	MT	--
 nehemiah	SWETE	7	67	MT	7:67-68
-nehemiah	SWETE	11	25	MT	--
-nehemiah	SWETE	11	26	MT	--
-nehemiah	SWETE	11	27	MT	--
-nehemiah	SWETE	12	2	MT	--
-nehemiah	SWETE	12	3	MT	--
-nehemiah	SWETE	12	14	MT	--
 esther	MT	4	6	SWETE	--
 esther	MT	4	10	SWETE	4:9
-esther	MT	9	4	SWETE	--
-esther	MT	9	5	SWETE	9:4
+esther	MT	9	5	SWETE	--
 esther	MT	9	30	SWETE	--
 esther	MT	9	31	SWETE	9:30
 esther	MT	9	32	SWETE	9:31
@@ -1049,15 +904,11 @@ job	MT	4	13	SWETE	--
 job	MT	4	14	SWETE	4:13-14
 job	MT	6	25	SWETE	6:26
 job	MT	6	26	SWETE	--
-job	MT	10	22	SWETE	11:1
-job	MT	11	1	SWETE	11:2
-job	MT	11	2	SWETE	11:3
-job	MT	11	3	SWETE	--
+job	MT	10	22	SWETE	--
 job	MT	16	4	SWETE	16:4-5
 job	MT	16	5	SWETE	16:6
 job	MT	16	6	SWETE	16:7
-job	MT	16	7	SWETE	16:8
-job	MT	16	8	SWETE	16:9
+job	MT	16	7	SWETE	--
 job	MT	16	9	SWETE	16:10
 job	MT	16	10	SWETE	16:11
 job	MT	16	11	SWETE	16:12
@@ -1072,14 +923,8 @@ job	MT	16	19	SWETE	16:20
 job	MT	16	20	SWETE	16:21
 job	MT	16	21	SWETE	16:22
 job	MT	16	22	SWETE	16:23
-job	MT	34	23	SWETE	--
-job	MT	34	24	SWETE	34:23
-job	MT	35	1	SWETE	--
-job	MT	35	2	SWETE	35:1
-job	MT	35	3	SWETE	35:2
-job	MT	36	21	SWETE	--
-job	MT	36	22	SWETE	36:21
-job	MT	36	23	SWETE	36:22
+job	MT	35	3	SWETE	--
+job	MT	36	23	SWETE	--
 job	MT	36	24	SWETE	36:23-24
 job	MT	39	22	SWETE	39:22-23
 job	MT	39	23	SWETE	--
@@ -1142,7 +987,7 @@ job	MT	41	32	SWETE	41:23
 job	MT	41	33	SWETE	41:24
 job	MT	41	34	SWETE	41:25
 job	SWETE	6	25	MT	--
-job	SWETE	34	24	MT	--
+job	SWETE	16	9	MT	--
 psalms	MT	3	1	SWETE	3:2
 psalms	MT	3	2	SWETE	3:3
 psalms	MT	3	3	SWETE	3:4
@@ -3661,8 +3506,6 @@ proverbs	MT	8	33	SWETE	8:32
 proverbs	MT	11	3	SWETE	--
 proverbs	MT	11	4	SWETE	11:3
 proverbs	MT	13	6	SWETE	--
-proverbs	MT	14	17	SWETE	--
-proverbs	MT	14	18	SWETE	14:17
 proverbs	MT	15	30	SWETE	16:2
 proverbs	MT	15	31	SWETE	16:3
 proverbs	MT	15	32	SWETE	16:3
@@ -3672,10 +3515,7 @@ proverbs	MT	16	2	SWETE	--
 proverbs	MT	16	3	SWETE	--
 proverbs	MT	16	4	SWETE	16:5
 proverbs	MT	16	5	SWETE	16:6
-proverbs	MT	16	6	SWETE	16:7
-proverbs	MT	16	7	SWETE	16:8
-proverbs	MT	16	8	SWETE	16:9
-proverbs	MT	16	9	SWETE	--
+proverbs	MT	16	6	SWETE	--
 proverbs	MT	18	23	SWETE	--
 proverbs	MT	18	24	SWETE	--
 proverbs	MT	19	1	SWETE	--
@@ -3743,7 +3583,6 @@ proverbs	MT	24	31	SWETE	24:46
 proverbs	MT	24	32	SWETE	24:47
 proverbs	MT	24	33	SWETE	24:48
 proverbs	MT	24	34	SWETE	24:49
-proverbs	MT	25	1	SWETE	--
 proverbs	MT	30	1	SWETE	--
 proverbs	MT	30	2	SWETE	24:25
 proverbs	MT	30	3	SWETE	24:26
@@ -3809,7 +3648,6 @@ proverbs	MT	31	29	SWETE	29:47
 proverbs	MT	31	30	SWETE	29:48
 proverbs	MT	31	31	SWETE	29:49
 proverbs	SWETE	1	15	MT	1:15-16
-proverbs	SWETE	14	18	MT	--
 proverbs	SWETE	16	1	MT	--
 proverbs	SWETE	16	3	MT	15:31-32
 proverbs	SWETE	16	4	MT	15:33-16:1
@@ -3817,7 +3655,6 @@ proverbs	SWETE	20	10	MT	--
 proverbs	SWETE	20	11	MT	--
 proverbs	SWETE	20	12	MT	--
 proverbs	SWETE	24	24	MT	--
-proverbs	SWETE	25	1	MT	--
 proverbs	SWETE	29	44	MT	--
 ecclesiastes	MT	5	1	SWETE	4:17
 ecclesiastes	MT	5	2	SWETE	5:1
@@ -3885,19 +3722,16 @@ song of solomon	MT	6	11	SWETE	6:10
 song of solomon	MT	6	12	SWETE	6:11
 song of solomon	MT	6	13	SWETE	6:12
 isaiah	MT	2	22	SWETE	--
-isaiah	MT	3	18	SWETE	3:19
 isaiah	MT	3	19	SWETE	3:20
 isaiah	MT	3	20	SWETE	--
 isaiah	MT	12	4	SWETE	12:4-5
 isaiah	MT	12	5	SWETE	--
-isaiah	MT	19	6	SWETE	19:6-7
-isaiah	MT	19	7	SWETE	--
 isaiah	MT	25	3	SWETE	25:2
 isaiah	MT	25	4	SWETE	25:3
 isaiah	MT	25	5	SWETE	25:4
 isaiah	MT	38	15	SWETE	38:14
 isaiah	MT	56	12	SWETE	--
-isaiah	SWETE	3	18	MT	--
+isaiah	SWETE	3	19	MT	--
 isaiah	SWETE	25	2	MT	25:2-3
 isaiah	SWETE	25	5	MT	--
 isaiah	SWETE	38	14	MT	38:14-15
@@ -4744,27 +4578,17 @@ daniel	MT	4	37	SWETE	--
 daniel	MT	5	11	SWETE	5:12
 daniel	MT	5	12	SWETE	--
 daniel	MT	5	14	SWETE	--
-daniel	MT	5	15	SWETE	--
-daniel	MT	5	16	SWETE	--
-daniel	MT	5	17	SWETE	--
+daniel	MT	5	15	SWETE	5:16
 daniel	MT	5	18	SWETE	--
 daniel	MT	5	19	SWETE	--
 daniel	MT	5	20	SWETE	--
 daniel	MT	5	21	SWETE	--
 daniel	MT	5	22	SWETE	--
-daniel	MT	5	23	SWETE	--
-daniel	MT	5	24	SWETE	5:16
-daniel	MT	5	25	SWETE	5:17
-daniel	MT	5	26	SWETE	5:26-27
-daniel	MT	5	27	SWETE	--
-daniel	MT	6	5	SWETE	6:4
-daniel	MT	6	6	SWETE	6:5
-daniel	MT	6	7	SWETE	6:6
+daniel	MT	5	24	SWETE	--
+daniel	MT	5	25	SWETE	--
 daniel	MT	6	8	SWETE	6:7
 daniel	MT	6	15	SWETE	--
-daniel	MT	6	16	SWETE	6:15-17
-daniel	MT	6	17	SWETE	6:18
-daniel	MT	6	18	SWETE	--
+daniel	MT	6	16	SWETE	6:15-16
 daniel	SWETE	3	26	MT	--
 daniel	SWETE	3	27	MT	--
 daniel	SWETE	3	28	MT	--
@@ -4833,8 +4657,8 @@ daniel	SWETE	3	90	MT	--
 daniel	SWETE	4	2	MT	4:5-6
 daniel	SWETE	4	33	MT	--
 daniel	SWETE	5	11	MT	--
-daniel	SWETE	5	23	MT	--
-daniel	SWETE	6	4	MT	6:4-5
+daniel	SWETE	5	16	MT	5:15-16
+daniel	SWETE	6	7	MT	6:7-8
 hosea	MT	13	16	SWETE	14:1
 hosea	MT	14	1	SWETE	14:2
 hosea	MT	14	2	SWETE	14:3
@@ -4885,14 +4709,9 @@ judith	MT	16	5	SWETE	16:4
 judith	MT	16	6	SWETE	16:5
 judith	MT	16	7	SWETE	16:6
 judith	MT	16	8	SWETE	16:7-8
-wisdom of solomon	MT	13	17	SWETE	13:17-18
-wisdom of solomon	MT	13	18	SWETE	13:17
 wisdom of solomon	MT	19	15	SWETE	19:14
-wisdom of solomon	SWETE	13	17	MT	13:17-18
 wisdom of solomon	SWETE	19	14	MT	19:14-15
 wisdom of solomon	SWETE	19	15	MT	--
-baruch	MT	3	34	SWETE	3:34-35
-baruch	MT	3	35	SWETE	3:36
 baruch	MT	3	36	SWETE	3:37
 baruch	MT	3	37	SWETE	3:38
 baruch	MT	6	1	SWETE	--
@@ -4968,8 +4787,7 @@ baruch	MT	6	70	SWETE	--
 baruch	MT	6	71	SWETE	--
 baruch	MT	6	72	SWETE	--
 baruch	MT	6	73	SWETE	--
-2 maccabees	MT	13	10	SWETE	13:10-11
-2 maccabees	MT	13	11	SWETE	--
+baruch	SWETE	3	36	MT	--
 4 maccabees	MT	5	8	SWETE	5:8-9
 4 maccabees	MT	5	9	SWETE	5:10
 4 maccabees	MT	5	19	SWETE	--
@@ -5079,7 +4897,7 @@ baruch	MT	6	73	SWETE	--
 1 esdras	MT	2	28	SWETE	2:24
 1 esdras	MT	2	29	SWETE	--
 1 esdras	MT	2	30	SWETE	2:25
-1 esdras	MT	3	15	SWETE	--
+1 esdras	MT	3	15	SWETE	3:14
 1 esdras	MT	3	16	SWETE	3:15
 1 esdras	MT	3	17	SWETE	3:16
 1 esdras	MT	3	18	SWETE	3:17
@@ -5201,6 +5019,7 @@ baruch	MT	6	73	SWETE	--
 1 esdras	SWETE	1	49	MT	1:51-52
 1 esdras	SWETE	2	6	MT	2:6-7
 1 esdras	SWETE	2	19	MT	2:22-23
+1 esdras	SWETE	3	14	MT	3:14-15
 1 esdras	SWETE	5	41	MT	5:41-42
 1 esdras	SWETE	5	53	MT	5:54-55
 1 esdras	SWETE	6	8	MT	6:8-9
@@ -5279,8 +5098,6 @@ greek daniel	MT	3	69	SWETE	3:71
 greek daniel	MT	3	70	SWETE	3:72
 greek daniel	MT	3	71	SWETE	3:72
 greek daniel	MT	3	72	SWETE	3:73
-greek daniel	MT	3	77	SWETE	3:76
-greek daniel	MT	3	78	SWETE	3:77-78
 greek daniel	MT	4	1	SWETE	3:98
 greek daniel	MT	4	2	SWETE	3:99
 greek daniel	MT	4	3	SWETE	3:100
@@ -5318,15 +5135,10 @@ greek daniel	MT	4	34	SWETE	4:31
 greek daniel	MT	4	35	SWETE	4:32
 greek daniel	MT	4	36	SWETE	4:33
 greek daniel	MT	4	37	SWETE	4:34
-greek daniel	MT	13	10	SWETE	--
-greek daniel	MT	13	11	SWETE	13:10-11
 greek daniel	SWETE	3	52	MT	3:52-53
 greek daniel	SWETE	3	72	MT	3:70-71
 greek daniel	SWETE	3	73	MT	3:72-73
-greek daniel	SWETE	3	76	MT	3:76-77
 sirach	MT	3	25	SWETE	--
-sirach	MT	18	4	SWETE	18:5
-sirach	MT	18	5	SWETE	--
 sirach	MT	30	25	SWETE	30:24
 sirach	MT	31	1	SWETE	34:1
 sirach	MT	31	2	SWETE	34:2
@@ -5491,7 +5303,6 @@ sirach	MT	36	26	SWETE	36:31
 sirach	MT	41	23	SWETE	--
 sirach	MT	41	24	SWETE	42:1
 sirach	SWETE	17	9	MT	--
-sirach	SWETE	18	4	MT	--
 sirach	SWETE	30	24	MT	30:24-25
 sirach	SWETE	30	36	MT	--
 sirach	SWETE	30	39	MT	33:31-32
