@@ -33,3 +33,32 @@ test('getPassage converts standard numbering for LXX-numbered translations', { s
   assert.equal(bsb.numbered, undefined);
   assert.throws(() => q.getPassage('NOPE', refs), /No translation/);
 });
+
+// The aligned numbering tables (import/versification/align_versification.py):
+// Brenton/HFB and Swete number these passages differently from English and
+// from each other. Each case is [translation, reference, expected first..last].
+test('aligned numbering reaches the right verses in Brenton/HFB and Swete', { skip: !fs.existsSync(dbPath) && 'no bible.sqlite' }, () => {
+  const Database = require('better-sqlite3');
+  const { createQueries } = require('../db-queries');
+  const q = createQueries(new Database(dbPath, { readonly: true }));
+  const span = (t, r) => {
+    const p = q.getPassage(t, R.parseReferenceList(r).refs).passages[0];
+    assert.ok(p.verses.length, `${t} ${r}: ${p.error}`);
+    const f = p.verses[0], l = p.verses[p.verses.length - 1];
+    return `${f.chapter}:${f.verse}..${l.chapter}:${l.verse}`;
+  };
+  const cases = [
+    ['HFB', 'Malachi 4:4-6', '3:22..3:24'],     // Elijah, turn, Moses: reordered
+    ['HFB', 'Malachi 4', '3:19..3:24'],
+    ['SLXX', 'Malachi 4:5', '4:4..4:4'],         // Swete keeps chapter 4
+    ['HFB', 'Joel 2:28', '3:1..3:1'],
+    ['SLXX', 'Joel 2:28', '2:28..2:28'],         // Swete keeps three chapters
+    ['HFB', 'Genesis 31:55', '32:1..32:1'],
+    ['HFB', 'Exodus 20:13', '20:15..20:15'],     // "kill" comes third in the LXX
+    ['HFB', 'Psalm 51:1', '50:3..50:3'],         // after the two title verses
+    ['HFB', 'Psalm 51', '50:1..50:21'],          // the whole psalm keeps its title
+    ['HFB', 'Jeremiah 31:31', '38:31..38:31'],
+    ['HFB', 'Esther 3:1', '3:1..3:1'],           // HFB's Esther is filed as Greek Esther
+  ];
+  for (const [t, r, want] of cases) assert.equal(span(t, r), want, `${t} ${r}`);
+});

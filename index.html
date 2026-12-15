@@ -3965,7 +3965,14 @@ function versificationIndexFor(rows){
    come from the existing (persisted) book lists, and everything is
    fetched once per distinct book per render, in parallel. */
 
-var VERS_TRADITIONS = { MT: true, LXX: true, VUL: true };
+var VERS_TRADITIONS = { MT: true, LXX: true, VUL: true, SWETE: true };
+// A numbering's text type. Numbering decides how chapter:verse convert;
+// text type decides which links and labels a reference gets ("LXX" /
+// "MT"). SWETE is Swete's own Septuagint numbering (English chapters in
+// Joel and Malachi, Psalm titles as verses), distinct from Brenton's LXX
+// layout but the same Greek text type. Mirrors db-queries.js.
+var VERS_FAMILY = { MT: 'MT', LXX: 'LXX', VUL: 'VUL', SWETE: 'LXX' };
+function versFamily(t){ return VERS_FAMILY[t] || PIVOT_VERSIFICATION; }
 var VT_ALT_ICON = '\u21c4'; // marks a link that opens in the other Hebrew text type
 
 // 'LXX/MT' -> { ot:'LXX', nt:'MT' }; 'LXX' -> { ot:'LXX', nt:'LXX' };
@@ -3997,7 +4004,7 @@ var _firstOfTypeMemo = {};
 // The first translation in list order whose OT numbering is `type` and
 // that has `bookKey`, or null. Memoized per (type, book, list order).
 function firstTranslationOfType(type, bookKey){
-  var ids = orderedTranslationIds().filter(function(id){ return translationVersInfo(id).ot === type; });
+  var ids = orderedTranslationIds().filter(function(id){ return versFamily(translationVersInfo(id).ot) === type; });
   var key = type + '|' + bookKey + '|' + ids.join(',');
   if (_firstOfTypeMemo[key]) return _firstOfTypeMemo[key];
   return (_firstOfTypeMemo[key] = (async function(){
@@ -4016,8 +4023,8 @@ function otLinkingNeeded(tid){
   var v = translationVersInfo(tid);
   if (v.nt !== v.ot) return true;
   return state.translations.some(function(t){
-    var o = parseVersificationTag(t.versification).ot;
-    return o !== v.ot && (o === 'MT' || o === 'LXX');
+    var o = versFamily(parseVersificationTag(t.versification).ot);
+    return o !== versFamily(v.ot) && (o === 'MT' || o === 'LXX');
   });
 }
 
@@ -4038,6 +4045,18 @@ function convertOtRange(idx, p, from, to){
     var end = e || s;
     out = { c1: s.chapter, v1: s.verse, c2: end.chapter, v2: end.verse, whole: false,
             approximate: !!(s.approximate || (e && e.approximate) || (!single && !e)) };
+    // Inside one chapter a verse between the ends can land outside them
+    // where the order differs (Malachi 4:4-6 is LXX 3:24, 3:22, 3:23), so
+    // widen to every verse's position. Mirrors db-queries.js getPassage.
+    if (!single && p.chapterStart === p.chapterEnd && s.chapter === end.chapter){
+      var lo = Math.min(s.verse, end.verse), hi = Math.max(s.verseEnd || s.verse, end.verseEnd || end.verse);
+      for (var mv = vs + 1; mv < ve; mv++){
+        var m = convertVerse(idx, p.chapterStart, mv, from, to);
+        if (!m || m.chapter !== s.chapter) continue;
+        lo = Math.min(lo, m.verse); hi = Math.max(hi, m.verseEnd || m.verse);
+      }
+      out.v1 = lo; out.v2 = hi;
+    }
     // A single cited verse that maps onto a short span in the target
     // tradition (a Psalm superscription split, e.g. "22:1" -> "21:1-2")
     // shows/links the whole span, not just its first cell — see
@@ -4071,14 +4090,17 @@ async function buildOtBookContext(tid, bookKey){
   var v = translationVersInfo(tid);
   var own = false;
   try { own = (await ensureAvailableBooks(tid)).indexOf(bookKey) !== -1; } catch (err){}
-  var home = v.ot;
+  var home = versFamily(v.ot);                      // text type, for labels and alternatives
   var altTypes = home === 'VUL' ? ['MT', 'LXX'] : [home === 'MT' ? 'LXX' : 'MT'];
   var found = await Promise.all([
     own ? tid : firstTranslationOfType(home, bookKey)
   ].concat(altTypes.map(function(t){ return firstTranslationOfType(t, bookKey); })));
+  // Each link converts into the numbering of the translation it opens in,
+  // which within one text type can differ (Brenton's LXX vs Swete's).
+  var numOf = function(id){ return translationVersInfo(id).ot; };
   var alts = [];
-  altTypes.forEach(function(t, i){ if (found[i + 1]) alts.push({ type: t, tid: found[i + 1] }); });
-  return { v: v, home: home, homeTid: found[0], alts: alts, idx: null };
+  altTypes.forEach(function(t, i){ if (found[i + 1]) alts.push({ type: t, tid: found[i + 1], num: numOf(found[i + 1]) }); });
+  return { v: v, home: home, homeTid: found[0], homeNum: found[0] ? numOf(found[0]) : v.ot, alts: alts, idx: null };
 }
 
 // Decides the links for one reference. items[0] is the one that replaces
@@ -4088,11 +4110,11 @@ function planOtLinks(ctx, p, sourceIsNT){
   var items = [], missing = false;
   var idx = ctx.idx;
   if (ctx.homeTid){
-    var r = convertOtRange(idx, p, refSys, ctx.home);
+    var r = convertOtRange(idx, p, refSys, ctx.homeNum);
     if (r) items.push({ tid: ctx.homeTid, type: ctx.home, r: r, primary: true }); else missing = true;
   }
   ctx.alts.forEach(function(a){
-    var r2 = convertOtRange(idx, p, refSys, a.type);
+    var r2 = convertOtRange(idx, p, refSys, a.num);
     if (r2) items.push({ tid: a.tid, type: a.type, r: r2, primary: false }); else missing = true;
   });
   return { items: items, mark: items.length > 1 || (items.length === 1 && missing) };
@@ -4189,7 +4211,7 @@ async function resolveTranslationForRef(tid, ref){
     if (standIn && have.indexOf(standIn) !== -1){ ref.bookKey = standIn; ref.book = properBookName(standIn); return effective; }
   } catch (err){ return effective; } // translation unreachable: let the normal load path report that
 
-  var own = translationVersInfo(effective).ot;
+  var own = versFamily(translationVersInfo(effective).ot);
   var tryTypes = own === 'VUL' ? ['MT', 'LXX'] : [own === 'MT' ? 'LXX' : 'MT'];
   for (var i = 0; i < tryTypes.length; i++){
     var found = await firstTranslationOfType(tryTypes[i], ref.bookKey);
@@ -4249,7 +4271,7 @@ function lxxBookRank(bookKey){
 }
 
 function isLxxTranslation(translationId){
-  return !!translationId && translationVersInfo(translationId).ot === 'LXX';
+  return !!translationId && versFamily(translationVersInfo(translationId).ot) === 'LXX';
 }
 // Rank function to use for a given translation's book order.
 function bookRankFn(translationId){
@@ -11217,7 +11239,7 @@ function apocryphaNoticesFor(tab){
       return;
     }
     var table = HEBREW_ABSENT_PASSAGES[bk];
-    var list = table && table[trad];
+    var list = table && (table[trad] || table[versFamily(trad)]);
     if (!list) return;
     var s = (ref.startKey != null) ? ref.startKey : (ref.chapterStart || 0) * 1000;
     var e = (ref.endKey != null) ? ref.endKey : (ref.chapterEnd || ref.chapterStart || 0) * 1000 + 999;

@@ -450,9 +450,12 @@ def parse_usfm_file(file_path):
             continue
         if tag == 'nb':                      # "no break" cancels a paragraph start
             pending_base = None
-            continue
+            if not rest.strip():
+                continue
+            # "\nb \v 1 ..." on one line (Brenton Modernized, Genesis 2, 24,
+            # 32, 44): the verse is on this line and must not be dropped.
 
-        if d_is_verse:
+        if d_is_verse or tag == 'nb':
             text = rest
         elif tag in PARA_TAGS:
             pending_base = paragraph_class(tag, level)

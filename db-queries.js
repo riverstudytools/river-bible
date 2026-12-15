@@ -61,7 +61,11 @@ const PIVOT_VERSIFICATION = 'MT';
 // slash the NT expects the same numbering the OT has. Anything
 // unrecognized falls back to the pivot ('MT') for the OT part, and the NT
 // part follows the OT part. index.html has its own copy — keep in sync.
-const VERSIFICATION_TRADITIONS = ['MT', 'LXX', 'VUL'];
+// SWETE is Swete's Septuagint numbering (English chapters in Joel and
+// Malachi, Psalm titles as verses), which differs from Brenton's LXX
+// layout; both are Greek text type. index.html's VERS_FAMILY maps them.
+const VERSIFICATION_TRADITIONS = ['MT', 'LXX', 'VUL', 'SWETE'];
+const GREEK_STAND_IN = { esther: 'greek esther', daniel: 'greek daniel' };
 function parseVersificationTag(tag) {
   const parts = String(tag || '').toUpperCase().split('/').map(s => s.trim());
   const ot = VERSIFICATION_TRADITIONS.includes(parts[0]) ? parts[0] : PIVOT_VERSIFICATION;
@@ -752,6 +756,9 @@ function createQueries(db) {
       ' FROM translations WHERE lower(code) = lower(?)'
     ),
     bookByName: db.prepare('SELECT id, name, testament FROM books WHERE lower(name) = ?'),
+    translationHasBook: verseTextReady ? db.prepare(
+      'SELECT 1 FROM verse_text WHERE translation_id = ? AND book_id = ? LIMIT 1'
+    ) : null,
     passageVerses: verseTextReady ? db.prepare(
       'SELECT chapter, verse, text FROM verse_text WHERE translation_id = ? AND book_id = ? ' +
       '  AND chapter * 1000 + verse BETWEEN ? AND ? ORDER BY chapter, verse LIMIT ?'
@@ -1325,10 +1332,17 @@ function createQueries(db) {
       const display = translationVersification(t.id);
       let left = maxVerses, truncated = false;
       const passages = refs.map((ref) => {
-        const book = stmts.bookByName.get(ref.bookKey);
+        let book = stmts.bookByName.get(ref.bookKey);
         if (!book) return { ref, verses: [], error: `${ref.book} is not in ${t.code}` };
+        // A translation whose only Esther/Daniel is the Greek one (Brenton,
+        // HFB) presents it as Esther/Daniel, like index.html's
+        // GREEK_VARIANTS_OF; the numbering links stay keyed on 'esther'.
+        if (GREEK_STAND_IN[ref.bookKey] && !stmts.translationHasBook.get(t.id, book.id)) {
+          const alt = stmts.bookByName.get(GREEK_STAND_IN[ref.bookKey]);
+          if (alt && stmts.translationHasBook.get(t.id, alt.id)) book = alt;
+        }
         let lo = ref.startKey, hi = ref.endKey, approximate = false;
-        if (book.testament === 'OT' && display !== PIVOT_VERSIFICATION) {
+        if (book.testament !== 'NT' && display !== PIVOT_VERSIFICATION) {
           const idx = buildVersificationIndex(versificationReady ? queries.getVersificationLinks(ref.bookKey) : []);
           const end = (key, isEnd) => {
             const c = Math.floor(key / 1000), v = key % 1000;
@@ -1342,7 +1356,41 @@ function createQueries(db) {
           };
           const a = end(lo, false), b = end(hi, true);
           if (a == null || b == null) return { ref, verses: [], error: `${t.code} has no equivalent of this passage` };
-          lo = Math.min(a, b); hi = Math.max(a, b);
+          let min = Math.min(a, b), max = Math.max(a, b);
+          // Inside one chapter, a verse between the ends can land outside
+          // them where the order differs (Malachi 4:4-6 is 3:24, 3:22, 3:23
+          // in LXX numbering), so convert each one, not just the ends.
+          const c1 = Math.floor(lo / 1000);
+          if (c1 === Math.floor(hi / 1000) && hi % 1000 !== 999) {
+            for (let v = lo % 1000 + 1; v < hi % 1000; v++) {
+              const r = convertVerse(idx, c1, v, PIVOT_VERSIFICATION, display);
+              if (!r) continue;
+              const k = r.chapter * 1000 + r.verse, kEnd = r.chapter * 1000 + (r.verseEnd || r.verse);
+              if (Math.floor(k / 1000) !== Math.floor(min / 1000) && Math.floor(k / 1000) !== Math.floor(max / 1000)) continue;
+              min = Math.min(min, k); max = Math.max(max, kEnd);
+            }
+          }
+          // A whole chapter that starts partway into a chapter of this
+          // numbering (Malachi 4 is LXX 3:19-24) is that stretch, not the
+          // whole of the other chapter.
+          if (c1 === Math.floor(hi / 1000) && lo % 1000 === 1 && hi % 1000 === 999) {
+            const first = convertVerse(idx, c1, 1, PIVOT_VERSIFICATION, display);
+            if (first && first.verse > 1) {
+              min = first.chapter * 1000 + first.verse; max = min;
+              // ...but keeping what belongs to it before that point: a Psalm
+              // title the LXX numbers as verses 1-2 links back to verse 1.
+              for (let v = first.verse - 1; v >= 1; v--) {
+                const back = convertVerse(idx, first.chapter, v, display, PIVOT_VERSIFICATION);
+                if (!back || back.chapter !== c1) break;
+                min = first.chapter * 1000 + v;
+              }
+              for (let v = 2; v <= 200; v++) {
+                const r = convertVerse(idx, c1, v, PIVOT_VERSIFICATION, display);
+                if (r && r.chapter === first.chapter) max = Math.max(max, r.chapter * 1000 + (r.verseEnd || r.verse));
+              }
+            }
+          }
+          lo = min; hi = max;
         }
         const verses = left > 0 ? stmts.passageVerses.all(t.id, book.id, lo, hi, left + 1) : [];
         if (verses.length > left) { verses.length = left; truncated = true; }

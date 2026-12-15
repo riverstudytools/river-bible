@@ -27,6 +27,22 @@ WHAT CHANGED FROM v1
    wins over a generated one for the same key. Re-running the TVTMS load
    no longer clobbers hand-curated work.
 
+4. (v3) Aligned edges. TVTMS's main Greek column is neither Brenton's
+   layout nor Swete's, so the LXX-side links now come from
+   align_versification.py, which measures River's own texts against the
+   English standard. Load its output with --aligned: those rows (source
+   'aligned') REPLACE every TVTMS row for their tradition — not merge with
+   them, because a TVTMS row on a verse the alignment leaves at its own
+   number would otherwise override that identity. Manual rows still win.
+   An aligned file's header names the translations it was measured on and
+   the tradition it writes, and those translations are tagged with it
+   (keeping any NT half: HFB stays 'LXX/MT').
+
+   SWETE is a tradition of its own: Swete's Septuagint keeps English
+   chapters in Joel and Malachi and counts Psalm titles as verses, so it
+   can't share a table with Brenton. The app treats it as the LXX text
+   type for links and labels (index.html's VERS_FAMILY).
+
 THE PIVOT IS A REFERENCE SPACE, NOT A TRANSLATION
 -------------------------------------------------
 Conversion goes X -> pivot -> Y. The pivot ('MT', spelled that way for
@@ -82,6 +98,8 @@ Run this once per bible.sqlite build, after build_db.py has created the
 Usage:
     python3 build_versification_index.py bible.sqlite versification_links.tsv
     python3 build_versification_index.py bible.sqlite versification_links.tsv --manual manual_links.tsv manual_vulg.tsv
+    python3 build_versification_index.py bible.sqlite versification_links.tsv \
+        --aligned lxx_aligned.tsv swete_aligned.tsv --manual manual_links.tsv manual_vulg.tsv
     python3 build_versification_index.py bible.sqlite --manual manual_links.tsv   # manual only, leave TVTMS rows alone
 
 Legacy inputs are still accepted: the v1 5-column
@@ -106,7 +124,7 @@ except ImportError:      # resolver is optional; BOOK_CODE_MAP alone still works
     book_codes = None
 
 PIVOT = "MT"
-VALID_TRADITIONS = {"MT", "LXX", "VUL"}
+VALID_TRADITIONS = {"MT", "LXX", "VUL", "SWETE"}
 
 BOOK_CODE_MAP = {
     # Protestant OT
@@ -132,7 +150,8 @@ BOOK_CODE_MAP = {
     "Ode": "odes", "PsS": "psalms of solomon",
 }
 
-KNOWN_LXX_CODES = {"LXE", "NETS", "LES", "ABP", "LXX", "SWETE", "BRENTON"}
+KNOWN_LXX_CODES = {"LXE", "NETS", "LES", "ABP", "LXX", "BRENTON", "BLXX", "BLXXM"}
+KNOWN_SWETE_CODES = {"SLXX", "SWETE"}
 KNOWN_VUL_CODES = {"VUL", "VULG", "CLEM", "CLVUL", "CLEMENT", "DRA", "DRB", "DRC", "DR", "DOUAY", "DOUAYRHEIMS"}
 
 
@@ -316,6 +335,44 @@ def load_links(conn, tsv_path, source_tag, known_books, manual=False, clear_exis
     return len(rows)
 
 
+def load_aligned(conn, path, known_books):
+    """Loads one align_versification.py output. Returns (tradition, codes)
+    from its header so the caller can tag those translations."""
+    tradition, codes = None, []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.startswith("#"):
+                break
+            m = re.search(r"target=(\S+)\s+tradition=(\S+)", line)
+            if m:
+                codes, tradition = m.group(1).split(","), m.group(2).upper()
+    if tradition not in VALID_TRADITIONS or tradition == PIVOT:
+        sys.exit(f"{path}: no usable 'target=... tradition=...' header line (from align_versification.py)")
+    gone = conn.execute(
+        "DELETE FROM versification_links WHERE source = 'tvtms' AND (from_tradition = ? OR to_tradition = ?)",
+        (tradition, tradition)).rowcount
+    conn.execute(
+        "DELETE FROM versification_links WHERE source = 'aligned' AND (from_tradition = ? OR to_tradition = ?)",
+        (tradition, tradition))
+    load_links(conn, path, "aligned", known_books, manual=True, clear_existing=False)
+    if gone:
+        print(f"  replaced {gone} TVTMS row(s) for {tradition}.")
+    return tradition, codes
+
+
+def tag_aligned(conn, tradition, codes):
+    for code in codes:
+        row = conn.execute("SELECT id, versification FROM translations WHERE code = ?", (code,)).fetchone()
+        if not row:
+            continue
+        parts = (row[1] or "").upper().split("/")
+        nt = parts[1] if len(parts) == 2 and parts[1] in VALID_TRADITIONS else None
+        value = tradition if not nt or nt == tradition else f"{tradition}/{nt}"
+        if value != (row[1] or ""):
+            conn.execute("UPDATE translations SET versification = ? WHERE id = ?", (value, row[0]))
+            print(f"  {code}: tagged '{value}' (aligned table)")
+
+
 def report_coverage(conn):
     rows = conn.execute("""
         SELECT from_tradition || '->' || to_tradition AS pair, count(DISTINCT book), count(*)
@@ -350,27 +407,44 @@ def parse_versification_tag(text):
     return ot if nt == ot else f"{ot}/{nt}"
 
 
-def tag_translations(conn, retag=False):
+def apply_tags(conn, specs):
+    """--tag CODE=VALUE: set a translation's tag outright (e.g. HFB=LXX/MT)."""
+    for spec in specs or []:
+        code, _, value = spec.partition("=")
+        tag = parse_versification_tag(value)
+        if not code or tag is None:
+            sys.exit(f"--tag {spec!r}: expected CODE=MT|LXX|SWETE|VUL, optionally /MT etc.")
+        if conn.execute("UPDATE translations SET versification = ? WHERE code = ?", (tag, code)).rowcount:
+            print(f"  {code}: tagged '{tag}' (--tag)")
+        else:
+            print(f"  Note: --tag {code}: no such translation.")
+
+
+def tag_translations(conn, retag=False, prompt=True):
     rows = conn.execute("SELECT id, code, name, versification FROM translations").fetchall()
     auto_tagged = False
     for tid, code, name, current in rows:
         if current and not retag:
             continue
         up = (code or "").upper()
-        guess = "LXX" if up in KNOWN_LXX_CODES else ("VUL" if up in KNOWN_VUL_CODES else None)
+        guess = ("LXX" if up in KNOWN_LXX_CODES else "SWETE" if up in KNOWN_SWETE_CODES
+                 else "VUL" if up in KNOWN_VUL_CODES else None)
         if guess and not retag:
             conn.execute("UPDATE translations SET versification = ? WHERE id = ?", (guess, tid))
             print(f"  {code} ({name}): tagged '{guess}' (known code)")
             auto_tagged = True
             continue
+        if not prompt:
+            conn.execute("UPDATE translations SET versification = ? WHERE id = ?", (current or "MT", tid))
+            continue
         default = current or guess or "MT"
         while True:
             answer = input(f"  {code} ({name}): versification? "
-                           f"[MT/lxx/vul; 'lxx/mt' = LXX OT, NT xrefs expect MT; Enter = {default}] ")
+                           f"[MT/lxx/swete/vul; 'lxx/mt' = LXX OT, NT xrefs expect MT; Enter = {default}] ")
             value = default if not answer.strip() else parse_versification_tag(answer)
             if value is not None:
                 break
-            print("    Not recognized — use MT, LXX or VUL, optionally followed by /MT, /LXX or /VUL.")
+            print("    Not recognized — use MT, LXX, SWETE or VUL, optionally followed by /MT, /LXX or /VUL.")
         conn.execute("UPDATE translations SET versification = ? WHERE id = ?", (value, tid))
     if auto_tagged:
         print("  (Tagged automatically without an NT half. If any of these has NT cross-references "
@@ -381,17 +455,25 @@ def main():
     ap = argparse.ArgumentParser(description="Load verse-numbering links into bible.sqlite")
     ap.add_argument("db", help="SQLite DB path (bible.sqlite)")
     ap.add_argument("links", nargs="?", help="versification_links.tsv from extract_versification.py")
+    ap.add_argument("--aligned", nargs="+", metavar="FILE",
+                    help="align_versification.py output(s). Replace TVTMS rows for their tradition; "
+                         "tag the translations named in their header.")
     ap.add_argument("--manual", nargs="+", metavar="FILE",
                     help="Hand-curated link TSVs (same 6 columns, River book keys). "
                          "Kept separately from generated rows and wins over them.")
     ap.add_argument("--no-tag", action="store_true", help="Skip the interactive translation tagging step")
+    ap.add_argument("--no-prompt", action="store_true",
+                    help="Tag without asking: known codes get their tradition, the rest MT "
+                         "(use --tag for anything else). For unattended builds.")
+    ap.add_argument("--tag", nargs="+", metavar="CODE=VALUE",
+                    help="Set tags outright, e.g. --tag HFB=LXX/MT. Applied after the aligned tables' own tags.")
     ap.add_argument("--retag", action="store_true",
                     help="Ask about every translation again, offering its current tag as the default "
                          "(use this to add the NT half, e.g. 'lxx/mt')")
     args = ap.parse_args()
 
-    if not args.links and not args.manual:
-        sys.exit("Nothing to load: give a links TSV, --manual, or both.")
+    if not args.links and not args.manual and not args.aligned:
+        sys.exit("Nothing to load: give a links TSV, --aligned, --manual, or any of them.")
 
     conn = sqlite3.connect(args.db)
     try:
@@ -400,7 +482,11 @@ def main():
         
         if args.links:
             load_links(conn, args.links, "tvtms", known_books, manual=False)
-            
+
+        aligned_tags = []
+        for path in args.aligned or []:
+            aligned_tags.append(load_aligned(conn, path, known_books))
+
         if args.manual:
             for idx, manual_path in enumerate(args.manual):
                 # Clear existing manual rows only on the first file, so subsequent manual files append
@@ -408,9 +494,12 @@ def main():
                 load_links(conn, manual_path, "manual", known_books, manual=True, clear_existing=clear_existing)
                 
         report_coverage(conn)
+        for tradition, codes in aligned_tags:
+            tag_aligned(conn, tradition, codes)
+        apply_tags(conn, args.tag)
         if not args.no_tag:
             print("\nTagging translations by versification:")
-            tag_translations(conn, retag=args.retag)
+            tag_translations(conn, retag=args.retag, prompt=not args.no_prompt)
         conn.commit()
     finally:
         conn.close()

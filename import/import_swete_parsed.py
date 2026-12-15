@@ -77,11 +77,37 @@ def load_transliteration_map(translit_path):
     return translit_map
 
 
+# The source uses BibleWorks' LXX book codes. A few of them mean something
+# else to the shared resolver (book_codes.py), or name a second Greek form of
+# a book that River would otherwise pour into the same verses as the first:
+#   Sol  Song of Songs (the resolver reads it as Psalms of Solomon)
+#   Pss  Psalms of Solomon (the resolver reads PSS as Psalms, which put
+#        Psalms of Solomon 1-18 inside Psalms 1-18)
+#   Sip  Sirach's prologue: one block in front of Sirach 1:1, as Brenton
+#        prints it (it used to be interleaved with 1:1-22)
+#   Dat  Theodotion's Daniel -> Greek Daniel 1-12 (Dan is the Old Greek)
+#   Sut  Theodotion's Susanna -> Greek Daniel 13 (where WEB and HFB put it)
+#   Bet  Theodotion's Bel     -> Greek Daniel 14
+#   Tbs  Tobit, Sinaiticus text -> a book of its own (Tob is the B/A text,
+#        the one Brenton translates)
+# Each value: (River book name, chapter override or None).
+SWETE_BOOKS = {
+    'Sol': ('Song of Solomon', None),
+    'Pss': ('Psalms of Solomon', None),
+    'Dat': ('Greek Daniel', None),
+    'Sut': ('Greek Daniel', 13),
+    'Bet': ('Greek Daniel', 14),
+    'Tbs': ('Tobit (Sinaiticus)', None),
+}
+PROLOGUES = {'Sip': ('Sirach', 1, 1)}
+
+
 def parse_swete_parsed_tsv(parsed_tsv_path, punct_map, translit_map):
     """
     Parses swete_parsed.tsv and combines data with punctuation and transliterations.
     """
     verses_dict = {}
+    prologue = {}      # (book, ch, v) -> words to put in front of that verse
 
     with open(parsed_tsv_path, 'r', encoding='utf-8', errors='replace') as f:
         reader = csv.DictReader(f, delimiter='\t')
@@ -95,11 +121,18 @@ def parse_swete_parsed_tsv(parsed_tsv_path, punct_map, translit_map):
                 continue
 
             raw_book, ch_str, v_str = m_ref.groups()
-            canonical_book = book_codes.resolve_canonical_name(raw_book)
-            if not canonical_book:
-                continue
-
-            ref_tuple = (canonical_book, int(ch_str), int(v_str))
+            chapter = int(ch_str)
+            if raw_book in PROLOGUES:
+                ref_tuple = PROLOGUES[raw_book]
+            elif raw_book in SWETE_BOOKS:
+                canonical_book, ch_over = SWETE_BOOKS[raw_book]
+                ref_tuple = (canonical_book, ch_over or chapter, int(v_str))
+            else:
+                canonical_book = book_codes.resolve_canonical_name(raw_book)
+                if not canonical_book:
+                    continue
+                ref_tuple = (canonical_book, chapter, int(v_str))
+            target = prologue if raw_book in PROLOGUES else verses_dict
 
             try:
                 wid = int(row['word_id'].strip())
@@ -122,10 +155,7 @@ def parse_swete_parsed_tsv(parsed_tsv_path, punct_map, translit_map):
             beg_q, pnc = punct_map.get(wid, ('', ''))
             translit = translit_map.get(wid, None)
 
-            if ref_tuple not in verses_dict:
-                verses_dict[ref_tuple] = []
-
-            verses_dict[ref_tuple].append({
+            target.setdefault(ref_tuple, []).append({
                 'original': surface,
                 'translit': translit,
                 'gloss': surface,
@@ -135,6 +165,9 @@ def parse_swete_parsed_tsv(parsed_tsv_path, punct_map, translit_map):
                 'beg_q': beg_q,
                 'pnc': pnc
             })
+
+    for ref_tuple, words in prologue.items():
+        verses_dict[ref_tuple] = words + verses_dict.get(ref_tuple, [])
 
     # Build verse records
     parsed_verses = []

@@ -97,7 +97,7 @@ import sys
 import book_codes
 import build_db as db_builder
 
-VALID_VERSIFICATIONS = ("MT", "LXX", "VUL")
+VALID_VERSIFICATIONS = ("MT", "LXX", "VUL", "SWETE")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cross_references (
