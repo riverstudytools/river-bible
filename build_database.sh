@@ -125,3 +125,7 @@ python3 import/build_word_families.py --db bible.sqlite
     #   python3 import/versification/align_versification.py bible.sqlite --target SLXX --greek --seed BLXX,HFB --tradition SWETE --out import/versification/swete_aligned.tsv
 python3 import/versification/build_versification_index.py bible.sqlite import/versification/versification_links.tsv --aligned import/versification/lxx_aligned.tsv import/versification/swete_aligned.tsv --manual import/versification/manual_vulg.tsv import/versification/manual_links.tsv --no-prompt --tag HFB=LXX/MT
 python3 import/build_xrefs.py import/sources/cross_references.csv
+# Deuterocanon cross-references (reviewed echoes of Tobit, Judith, Wisdom, Sirach, Baruch,
+# 1-2 Maccabees and the Greek additions), Swete-numbered. Regenerate from the review
+# workbooks with: python3 import/export_deutero_xrefs.py import/sources/deutero_echoes.tsv <workbooks...>
+python3 import/build_xrefs.py import/sources/deutero_echoes.tsv --source deutero-echoes --versification SWETE --replace
