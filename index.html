@@ -4489,9 +4489,9 @@ function buildShareQuery(payload){
 // when there's no (parseable) r= in it.
 function payloadFromShareParams(params){
   var m = params.get('m'), d = params.get('d');
-  if (m && d && /^[a-z][a-z0-9-]{1,39}$/.test(m) && d.length <= 300){
+  if (m && d && /^[a-z][a-z0-9-]{1,39}$/.test(m) && d.length <= DOC_REF_MAX){
     var q = params.get('q');
-    return { doc: { moduleId: m, ref: d, quote: q && q.trim() ? q.trim().slice(0, 1000) : undefined } };
+    return { doc: { moduleId: m, ref: d, quote: q && q.trim() ? q.trim().slice(0, DOC_QUOTE_MAX) : undefined } };
   }
   var r = params.get('r');
   if (!r) return null;
@@ -4580,8 +4580,8 @@ function seedTabFromUrlPayload(payload){
   var t = makeTab(validTranslationId, idx);
   if (Array.isArray(payload.refs) && payload.refs.length) t.refs = payload.refs;
   if (payload.doc && typeof payload.doc.moduleId === 'string' && typeof payload.doc.ref === 'string' && payload.doc.ref){
-    t.doc = { moduleId: payload.doc.moduleId, ref: payload.doc.ref.slice(0, 300), title: '' };
-    if (typeof payload.doc.quote === 'string' && payload.doc.quote) t.doc.quote = payload.doc.quote.slice(0, 1000);
+    t.doc = { moduleId: payload.doc.moduleId, ref: payload.doc.ref.slice(0, DOC_REF_MAX), title: '' };
+    if (typeof payload.doc.quote === 'string' && payload.doc.quote) t.doc.quote = payload.doc.quote.slice(0, DOC_QUOTE_MAX);
     t.refs = null;
     t.docScrollToFocus = true;
   }
@@ -4682,7 +4682,7 @@ window.addEventListener('popstate', function(e){
   tab.doc = null;
   if (payload.doc && typeof payload.doc.moduleId === 'string' && typeof payload.doc.ref === 'string'){
     tab.doc = { moduleId: payload.doc.moduleId, ref: payload.doc.ref, title: '' };
-    if (typeof payload.doc.quote === 'string' && payload.doc.quote) tab.doc.quote = payload.doc.quote.slice(0, 1000);
+    if (typeof payload.doc.quote === 'string' && payload.doc.quote) tab.doc.quote = payload.doc.quote.slice(0, DOC_QUOTE_MAX);
     tab.refs = null;
     tab.docScrollToFocus = true;
   }
@@ -6213,6 +6213,9 @@ window.addEventListener('message', async function(e){
    ================================================================ */
 
 var DOC_LIMITS = { blocks: 20000, text: 200000, marks: 2000, notices: 20, links: 20 };
+// A document's reference, and the words a link highlights in it (q=), at most. Long enough for a
+// list of passages ('AH 3.3.2; 3.4.1; …'), each with its own quote ('words | other words').
+var DOC_REF_MAX = 4000, DOC_QUOTE_MAX = 8000;
 
 function docStr(v, max){ return typeof v === 'string' ? v.slice(0, max) : ''; }
 
@@ -6243,7 +6246,7 @@ function docMarks(list, len, allowNotes){
 // Checks a module's document and keeps only what River knows how to show.
 function sanitizeModuleDocument(d){
   if (!d || typeof d !== 'object') return null;
-  if (typeof d.ref !== 'string' || !d.ref || d.ref.length > 300) throw new Error('the module returned a document without a reference');
+  if (typeof d.ref !== 'string' || !d.ref || d.ref.length > DOC_REF_MAX) throw new Error('the module returned a document without a reference');
   var blocks = [];
   (Array.isArray(d.blocks) ? d.blocks.slice(0, DOC_LIMITS.blocks) : []).forEach(function(b){
     if (!b || typeof b !== 'object') return;
@@ -6485,8 +6488,18 @@ function renderDocumentInto(pane, tab, doc){
    and spacing ("Many are called, but few" finds “Many are called, but
    few”), and skips page numbers and footnote markers inside the text. The
    cited paragraphs are tried first. If the whole quotation isn't there
-   (a paraphrase), its first or last two thirds are tried instead. */
+   (a paraphrase), its first or last two thirds are tried instead. Several
+   quotations, separated by |, are each highlighted (a list of passages). */
 function markDocQuote(root, quote){
+  var parts = quote.split('|').map(function(x){ return x.trim(); }).filter(Boolean);
+  if (parts.length > 1){
+    var firstMark = null;
+    parts.forEach(function(p){ var mk = markOneDocQuote(root, p); if (!firstMark) firstMark = mk; });
+    return firstMark;
+  }
+  return markOneDocQuote(root, quote);
+}
+function markOneDocQuote(root, quote){
   function norm(ch){ return ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); }
   var want = '';
   for (var ch of quote) want += norm(ch);
@@ -13706,7 +13719,7 @@ function restoreSession(session){
     t.compareTranslationIds = Array.isArray(saved.compareTranslationIds) ? saved.compareTranslationIds : [];
     t.alignVersification = !!saved.alignVersification;
     if (saved.doc && typeof saved.doc.moduleId === 'string' && typeof saved.doc.ref === 'string' && saved.doc.ref){
-      t.doc = { moduleId: saved.doc.moduleId, ref: saved.doc.ref.slice(0, 300), title: typeof saved.doc.title === 'string' ? saved.doc.title.slice(0, 200) : '' };
+      t.doc = { moduleId: saved.doc.moduleId, ref: saved.doc.ref.slice(0, DOC_REF_MAX), title: typeof saved.doc.title === 'string' ? saved.doc.title.slice(0, 200) : '' };
       t.refs = null;
       t.compareMode = false;
     }
