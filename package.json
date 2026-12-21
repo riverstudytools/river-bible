@@ -2,7 +2,7 @@
   "name": "river-bible",
   "productName": "River Bible",
   "desktopName": "river-bible.desktop",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Open source Bible app",
   "main": "main.js",
   "scripts": {
