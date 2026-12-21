@@ -247,6 +247,9 @@ EOF
 # setuid helper, and the namespace sandbox isn't reliably available inside the AppImage's own namespaces.
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
+# After installing an update as the app closes, electron-updater runs the new AppImage once with this
+# set and waits for it to exit. Without this line the new version would open and the old one would hang.
+[ "$APPIMAGE_EXIT_AFTER_INSTALL" = "true" ] && exit 0
 HERE="$(dirname "$(readlink -f "$0")")"
 exec "$HERE/river-bible" --no-sandbox "$@"
 EOF
