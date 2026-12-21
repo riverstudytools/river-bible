@@ -862,22 +862,6 @@ function createQueries(db) {
     return parseVersificationTag(row && row.versification).ot;
   }
 
-  // The numbering of one book of a translation: its tag's, except where the
-  // Psalter plainly isn't numbered that way. The Douay-Rheims text River has
-  // is tagged VUL but keeps the Hebrew chapters (Psalm 23 is the shepherd
-  // psalm), which shows in Psalm 9: it runs to 38-39 verses in the Greek and
-  // Latin, where it takes in the Hebrew 10, and stops at 20-21 otherwise.
-  const psalmsNumbering = new Map();
-  function bookVersification(tid, bookKey) {
-    const tag = translationVersification(tid);
-    if (bookKey !== 'psalms' || tag === PIVOT_VERSIFICATION) return tag;
-    if (!psalmsNumbering.has(tid)) {
-      const last = stmts.lastVerseOfChapter.get(tid, 'psalms', 9).n;
-      psalmsNumbering.set(tid, last && last <= 21 ? PIVOT_VERSIFICATION : tag);
-    }
-    return psalmsNumbering.get(tid);
-  }
-
   // A translation whose only Esther/Daniel is the Greek one (Brenton, HFB)
   // presents it as Esther/Daniel — see getPassage and index.html's
   // GREEK_VARIANTS_OF. Returns the key its text is stored under.
@@ -1211,9 +1195,9 @@ function createQueries(db) {
       if (!verseTextReady) throw httpError('Verse text is not available', 503);
       const t = stmts.translationByCode.get(String(translationCode || ''));
       if (!t) throw httpError(`No translation with the code ${translationCode}`, 404);
+      const display = translationVersification(t.id);
       let left = maxVerses, truncated = false;
       const passages = refs.map((ref) => {
-        const display = bookVersification(t.id, ref.bookKey);
         let book = stmts.bookByName.get(ref.bookKey);
         if (!book) return { ref, verses: [], error: `${ref.book} is not in ${t.code}` };
         // A translation whose only Esther/Daniel is the Greek one (Brenton,
@@ -1224,7 +1208,7 @@ function createQueries(db) {
           if (alt && stmts.translationHasBook.get(t.id, alt.id)) book = alt;
         }
         let lo = ref.startKey, hi = ref.endKey, approximate = false;
-        if (book.testament !== 'NT' && display !== PIVOT_VERSIFICATION) {
+        if (display !== PIVOT_VERSIFICATION) {
           const idx = buildVersificationIndex(versificationReady ? queries.getVersificationLinks(ref.bookKey) : []);
           const end = (key, isEnd) => {
             const c = Math.floor(key / 1000), v = key % 1000;
@@ -1313,6 +1297,7 @@ function createQueries(db) {
       if (!xrefsReady) throw httpError('Cross-reference data is not available', 503);
       const tid = requireInt(translationId, 'translationId');
       if (!Array.isArray(passages) || !passages.length) throw httpError('No passage given', 400);
+      const display = translationVersification(tid);
       const rows = [];
 
       passages.forEach((p) => {
@@ -1321,7 +1306,6 @@ function createQueries(db) {
         const fv = requireInt(p.fromVerse, 'fromVerse');
         const tv = requireInt(p.toVerse, 'toVerse');
         const idx = versificationIndexFor(bk);
-        const display = bookVersification(tid, bk);
 
         xrefVersificationsCache.forEach((ds) => {
           // The passage in the dataset's numbering, as runs of verses: one
@@ -1342,12 +1326,11 @@ function createQueries(db) {
 
           const seenOut = new Set(), seenIn = new Set();
           const add = (r, from) => {
-            const otherKey = r.book.toLowerCase();
-            const other = versificationIndexFor(otherKey), shown = bookVersification(tid, otherKey);
+            const other = versificationIndexFor(r.book.toLowerCase());
             const raw = { chapter: r.chapter, verse: r.verse, verseEnd: r.verseEnd > r.verse ? r.verseEnd : null };
             const to = r.verse
-              ? convertSpan(other, r.chapter, r.verse, raw.verseEnd, ds, shown)
-              : { chapter: convertChapter(other, r.chapter, ds, shown), verse: 0, verseEnd: null, approximate: false };
+              ? convertSpan(other, r.chapter, r.verse, raw.verseEnd, ds, display)
+              : { chapter: convertChapter(other, r.chapter, ds, display), verse: 0, verseEnd: null, approximate: false };
             rows.push({
               book: r.book, votes: r.votes, versification: ds, raw,
               ...(to || { chapter: raw.chapter, verse: raw.verse, verseEnd: raw.verseEnd, approximate: false }),
@@ -1384,7 +1367,7 @@ function createQueries(db) {
       return {
         references: mergeReferences(rows).map(({ raw, versification, ...r }) => ({
           ...r,
-          sourceLabel: versification === bookVersification(tid, r.book.toLowerCase()) ? null
+          sourceLabel: versification === display ? null
             : raw.chapter + (raw.verse ? ':' + raw.verse + (raw.verseEnd > raw.verse ? '–' + raw.verseEnd : '') : ''),
           text: r.verse && !r.noEquivalent ? fetchVerseText(tid, r.book, r.chapter, r.verse, r.verseEnd || r.verse) : null,
         })),

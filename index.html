@@ -6039,7 +6039,8 @@ async function moduleContextForPane(paneIndex, key){
   if (t){
     var bookKey = t.bookKey;
     var nt = isNtBookKey(bookKey);
-    var trad = nt ? PIVOT_VERSIFICATION : translationVersInfo(tid).ot;
+    var trad = translationVersInfo(tid).ot;
+    if (nt && trad !== 'VUL') trad = PIVOT_VERSIFICATION; // only the Vulgate numbers any NT verse its own way
     var standard = { chapter: t.chapter, fromVerse: t.fromVerse, toVerse: t.toVerse, approximate: false };
     if (trad !== PIVOT_VERSIFICATION){
       var idx = versificationIndexFor(await ensureVersificationDiffs(bookKey));

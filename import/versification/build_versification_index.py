@@ -97,9 +97,9 @@ Run this once per bible.sqlite build, after build_db.py has created the
 
 Usage:
     python3 build_versification_index.py bible.sqlite versification_links.tsv
-    python3 build_versification_index.py bible.sqlite versification_links.tsv --manual manual_links.tsv manual_vulg.tsv
+    python3 build_versification_index.py bible.sqlite versification_links.tsv --manual manual_links.tsv
     python3 build_versification_index.py bible.sqlite versification_links.tsv \
-        --aligned lxx_aligned.tsv swete_aligned.tsv --manual manual_links.tsv manual_vulg.tsv
+        --aligned lxx_aligned.tsv swete_aligned.tsv vulgate_aligned.tsv --manual manual_links.tsv
     python3 build_versification_index.py bible.sqlite --manual manual_links.tsv   # manual only, leave TVTMS rows alone
 
 Legacy inputs are still accepted: the v1 5-column

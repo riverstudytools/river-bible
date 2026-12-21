@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { createQueries, convertSpan, mergeReferences, buildVersificationIndex } = require('../db-queries');
+const { createQueries, convertSpan, mergeReferences, convertVerse, buildVersificationIndex } = require('../db-queries');
 
 const row = (verse, verseEnd, votes, start, extra) => ({
   book: 'Luke', chapter: 11, verse, verseEnd, votes, approximate: false, versification: 'MT',
@@ -48,8 +48,24 @@ test('references in the real database', { skip: !fs.existsSync(dbPath) && 'no bi
   // The Douay-Rheims' own references: Vulgate numbers, and "1 Kings" is 1 Samuel.
   assert.ok(refs('MSB', 'acts', 13, 21).some(r => r.book === '1 Samuel' && r.chapter === 8));
   assert.ok(refs('MSB', 'hebrews', 1, 8).some(r => r.book === 'Psalms' && r.chapter === 45 && r.verse <= 6));
-  // The Douay-Rheims text keeps Hebrew psalm chapters whatever its tag says.
-  assert.ok(refs('DRA', 'john', 10, 11).some(r => r.book === 'Psalms' && r.chapter === 23));
+  // The Douay-Rheims text is Vulgate-numbered, like its tag, and complete.
+  const shepherd = refs('DRA', 'john', 10, 11).find(r => r.book === 'Psalms' && r.chapter === 22);
+  assert.match(shepherd.text, /The Lord ruleth me/);
+  assert.match(refs('DRA', 'matthew', 6, 6).find(r => r.book === 'Psalms' && r.chapter === 144).text, /nigh unto all them that call/);
+  const count = (book, ch) => db.prepare('SELECT count(*) n FROM verses v JOIN books b ON b.id = v.book_id WHERE v.translation_id = ? AND b.name = ? AND v.chapter = ?').get(id('DRA'), book, ch).n;
+  assert.deepStrictEqual([count('Psalms', 9), count('Psalms', 151), count('Romans', 9), count('Wisdom of Solomon', 1)], [39, 0, 33, 16]);
+
+  // The Vulgate divides some chapters as English Bibles do, not as the Hebrew, and Mark 9 a verse earlier.
+  const vul = (book, c, v) => { const r = convertVerse(buildVersificationIndex(q.getVersificationLinks(book)), c, v, 'MT', 'VUL'); return `${r.chapter}:${r.verse}`; };
+  assert.deepStrictEqual([vul('malachi', 4, 1), vul('joel', 2, 28), vul('mark', 9, 1), vul('psalms', 23, 2), vul('matthew', 5, 4)],
+    ['4:1', '2:28', '8:39', '22:2', '5:5']);
+
+  // Hand-corrected verses convert both ways.
+  const psalms = buildVersificationIndex(q.getVersificationLinks('psalms'));
+  for (const [t, c, v, mt] of [['LXX', 138, 1, '139:1'], ['LXX', 94, 1, '95:1'], ['VUL', 22, 2, '23:2'], ['VUL', 138, 1, '139:1']]) {
+    const r = convertVerse(psalms, c, v, t, 'MT');
+    assert.strictEqual(`${r.chapter}:${r.verse}`, mt);
+  }
 
   for (const code of ['MSB', 'HFB']) {
     for (const [book, ch, last] of [['matthew', 6, 34], ['psalms', 118, 100], ['genesis', 1, 31], ['romans', 8, 39]]) {

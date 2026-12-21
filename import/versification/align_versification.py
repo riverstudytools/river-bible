@@ -73,6 +73,10 @@ USAGE
     python3 align_versification.py bible.sqlite --target SLXX --greek \
         --seed BLXX,HFB --tradition SWETE --out swete_aligned.tsv
 
+    # Vulgate layout (Douay-Rheims; the Clementine Vulgate has the same):
+    python3 align_versification.py bible.sqlite --target DRA --nt \\
+        --tradition VUL --out vulgate_aligned.tsv
+
 Load the output with build_versification_index.py --aligned FILE.
 Aligned rows replace TVTMS rows for the same book and tradition pair, and
 --manual rows still win over both.
@@ -581,6 +585,7 @@ def main():
     ap.add_argument('--seed', help='For --greek: English LXX edition(s) in (mostly) the same numbering, '
                     'used to learn the Greek->English dictionary, e.g. BLXX,HFB')
     ap.add_argument('--books', help='Comma-separated book names to limit to (target names)')
+    ap.add_argument('--nt', action='store_true', help='Align the New Testament too (the Vulgate divides a few chapters differently)')
     ap.add_argument('--out', required=True)
     ap.add_argument('--review', help='Write the weakest edges here for reading by eye')
     args = ap.parse_args()
@@ -603,7 +608,7 @@ def main():
     if args.seed:
         args.seed = ','.join(present(args.seed.split(','), 'seed'))
 
-    books = corpus.book_names(tcodes)
+    books = corpus.book_names(tcodes, ('OT', 'AP', 'NT') if args.nt else ('OT', 'AP'))
     if args.books:
         want = set(args.books.split(','))
         books = [b for b in books if b in want]

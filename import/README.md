@@ -86,17 +86,10 @@ directly against the real files (cloned the repo and looked):
     (`<c id="N"/>`, `<v id="N"/>...<ve/>`), no inline footnotes/crossrefs in this particular file.
     Public domain (ultimately from the [Vulgate Project](http://vulsearch.sourceforge.net/),
     transcribed by Michael Tweedale).
-  - Douay-Rheims: `eng-dra.zefania.xml` — **Zefania**, not OSIS. Clean nested XML
-    (`<BIBLEBOOK bname="Genesis"><CHAPTER cnumber="1"><VERS vnumber="1">text</VERS>`). Public
-    domain (Challoner revision). There's no OSIS Vulgate or Douay-Rheims in this repo, or in any
-    of its forks I checked — every one of them has these same two files in these same two formats.
-  - **Real data-quality issue found while testing**: this specific DRA file is **missing 1
-    Maccabees entirely** (2 Maccabees is present, 1 is not), and has a few oddly-handled apocrypha
-    entries — "AddDan" (Additions to Daniel) and "Letter of Jeremiah" split out as their own
-    pseudo-books rather than folded into Daniel/Baruch the way the Vulgate itself has them, plus
-    two non-canonical extras ("1 Esdras", "Psalms of Solomon") that aren't part of the Douay-Rheims
-    canon at all. If completeness matters to you, this file needs a source that actually has all 73
-    books before you treat it as authoritative — I did not find one this session.
+  - Douay-Rheims: now eBible.org's USFM (`engDRA`, American edition of 1899), imported with
+    `import_usfm.py` from `sources/eng-DRA_usfm`: all 73 books, Vulgate-numbered. The repo's
+    `eng-dra.zefania.xml` was dropped: its Psalms ran to 152 (two stray chapter breaks), chapters
+    lost or interleaved verses, 1 Maccabees was missing and Baruch came out as Wisdom.
 - **Granularity**: verse-level only — no per-word tagging, no Strong's numbers in the source.
 - **Lexicon**: for Latin, [Lewis & Short](https://github.com/PerseusDL/lexica) (Perseus Digital
   Library, CC BY-SA 4.0) — see the dedicated section below, it's already imported and verified.

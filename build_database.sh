@@ -51,7 +51,9 @@ python3 import/merge_into.py --target MSB --ot BSBOT
 python3 import/import_vulgate_dra.py import/sources/lat-clementine.usfx.xml --code VUL --name "Clementine Vulgate" --language Latin --db bible.sqlite
 python3 import/import_copyright.py --code VUL --info-file import/copyright/Vulgate.txt
 
-python3 import/import_vulgate_dra.py import/sources/eng-dra.zefania.xml --code DRA --name "Douay-Rheims" --language English --db bible.sqlite
+# Douay-Rheims: eBible's USFM, Vulgate-numbered throughout. (The open-bibles Zefania file it replaces ran the
+# Psalms to 152, dropped and interleaved verses, and had Baruch under the name of Wisdom.)
+python3 import/import_usfm.py import/sources/eng-DRA_usfm --code DRA --name "Douay-Rheims" --language English --db bible.sqlite
 python3 import/import_copyright.py --code DRA --info-file import/copyright/Douay.txt
 
 # Peshitta
@@ -117,13 +119,14 @@ python3 import/build_word_relations.py --db bible.sqlite \
 python3 import/build_word_families.py --db bible.sqlite
 
 # Versifier
-    # versification_links.tsv comes from the versifier project (TVTMS); it now
-    # supplies the Vulgate links only. The LXX (Brenton/HFB) and SWETE links come
-    # from lxx_aligned.tsv / swete_aligned.tsv, which are committed. To regenerate
-    # them after a text changes (a few minutes each):
+    # versification_links.tsv comes from the versifier project (TVTMS). The LXX
+    # (Brenton/HFB), SWETE and Vulgate (Clementine/Douay-Rheims) links are measured
+    # from the texts instead, in the *_aligned.tsv files, which are committed. To
+    # regenerate them after a text changes (a few minutes each):
     #   python3 import/versification/align_versification.py bible.sqlite --target BLXX,HFB,BLXXM --tradition LXX --out import/versification/lxx_aligned.tsv
+    #   python3 import/versification/align_versification.py bible.sqlite --target DRA --nt --tradition VUL --out import/versification/vulgate_aligned.tsv
     #   python3 import/versification/align_versification.py bible.sqlite --target SLXX --greek --seed BLXX,HFB --tradition SWETE --out import/versification/swete_aligned.tsv
-python3 import/versification/build_versification_index.py bible.sqlite import/versification/versification_links.tsv --aligned import/versification/lxx_aligned.tsv import/versification/swete_aligned.tsv --manual import/versification/manual_vulg.tsv import/versification/manual_links.tsv --no-prompt --tag HFB=LXX/MT
+python3 import/versification/build_versification_index.py bible.sqlite import/versification/versification_links.tsv --aligned import/versification/lxx_aligned.tsv import/versification/swete_aligned.tsv import/versification/vulgate_aligned.tsv --manual import/versification/manual_links.tsv --no-prompt --tag HFB=LXX/MT
 python3 import/build_xrefs.py import/sources/cross_references.csv
 # Deuterocanon cross-references (reviewed echoes of Tobit, Judith, Wisdom, Sirach, Baruch,
 # 1-2 Maccabees and the Greek additions), Swete-numbered. Regenerate from the review
