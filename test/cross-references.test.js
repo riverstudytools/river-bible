@@ -67,6 +67,19 @@ test('references in the real database', { skip: !fs.existsSync(dbPath) && 'no bi
     assert.strictEqual(`${r.chapter}:${r.verse}`, mt);
   }
 
+  // The Romans doxology: 16:25-27, but 14:24-26 in the Byzantine text's order.
+  assert.deepStrictEqual(['HFB', 'MSB', 'WEB', 'KJV', 'BSB', 'DRA'].map((c) => {
+    const r = refs(c, 'ephesians', 3, 20).find(x => x.book === 'Romans' && (x.chapter === 14 || x.chapter === 16));
+    return `${r.chapter}:${r.verse} ${r.text ? 'text' : 'none'}`;
+  }), ['14:24 text', '14:24 text', '14:24 text', '16:25 text', '16:25 text', '16:25 text']);
+  assert.ok(refs('HFB', 'romans', 14, 24).some(r => r.book === 'Ephesians' && r.chapter === 3));
+  const { parseReferenceList } = require('../bible-refs');
+  const passage = (code, text) => q.getPassage(code, parseReferenceList(text).refs).passages[0].verses.map(v => `${v.chapter}:${v.verse}`).join(' ');
+  assert.strictEqual(passage('HFB', 'Romans 16:25-27'), '14:24 14:25 14:26');
+  assert.strictEqual(passage('HFB', 'Romans 16:23-27'), '16:23 16:24 14:24 14:25 14:26');
+  assert.strictEqual(passage('KJV', 'Romans 16:25-27'), '16:25 16:26 16:27');
+  assert.deepStrictEqual(q.listTranslations().translations.filter(t => t.byzantineRomans).map(t => t.code).sort(), ['BYZ', 'HFB', 'MSB', 'WEB']);
+
   for (const code of ['MSB', 'HFB']) {
     for (const [book, ch, last] of [['matthew', 6, 34], ['psalms', 118, 100], ['genesis', 1, 31], ['romans', 8, 39]]) {
       const seen = new Set();

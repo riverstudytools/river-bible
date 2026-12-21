@@ -736,6 +736,10 @@ function createQueries(db) {
       '  AND (cr.to_verse = 0 OR (cr.to_verse <= ? AND ? <= COALESCE(cr.to_verse_end, cr.to_verse))) ' +
       'ORDER BY cr.votes DESC'
     ) : null,
+    verseExists: db.prepare(
+      'SELECT 1 FROM verses v JOIN books b ON b.id = v.book_id ' +
+      'WHERE v.translation_id = ? AND lower(b.name) = ? AND v.chapter = ? AND v.verse = ?'
+    ),
     lastVerseOfChapter: db.prepare(
       'SELECT max(v.verse) AS n FROM verses v JOIN books b ON b.id = v.book_id ' +
       'WHERE v.translation_id = ? AND lower(b.name) = ? AND v.chapter = ?'
@@ -852,6 +856,22 @@ function createQueries(db) {
   const xrefVersificationsCache = stmts.xrefVersifications
     ? stmts.xrefVersifications.all().map(r => r.versification)
     : [];
+
+  // The numbering of one book of a translation: its tag's, except in Romans
+  // where the closing doxology stands at 14:24-26, as in the Byzantine text
+  // (HFB, MSB, WEB), instead of the standard 16:25-27. Seen from the verses
+  // themselves, so no translation has to be tagged for it.
+  const byzantineRomans = new Map();
+  function hasByzantineRomans(tid) {
+    if (!byzantineRomans.has(tid)) {
+      const has = (c, v) => !!stmts.verseExists.get(tid, 'romans', c, v);
+      byzantineRomans.set(tid, has(14, 24) && !has(16, 25));
+    }
+    return byzantineRomans.get(tid);
+  }
+  function bookVersification(tid, bookKey) {
+    return bookKey === 'romans' && hasByzantineRomans(tid) ? 'BYZ' : translationVersification(tid);
+  }
 
   function translationVersification(tid) {
     if (!stmts.translationVersification) return PIVOT_VERSIFICATION;
@@ -998,7 +1018,9 @@ function createQueries(db) {
     xrefsReady,
 
     listTranslations() {
-      return { translations: stmts.listTranslations.all(), searchReady };
+      const translations = stmts.listTranslations.all()
+        .map(t => (hasByzantineRomans(t.id) ? { ...t, byzantineRomans: true } : t));
+      return { translations, searchReady };
     },
 
     getBookWords(translationId, bookKey) {
@@ -1195,9 +1217,9 @@ function createQueries(db) {
       if (!verseTextReady) throw httpError('Verse text is not available', 503);
       const t = stmts.translationByCode.get(String(translationCode || ''));
       if (!t) throw httpError(`No translation with the code ${translationCode}`, 404);
-      const display = translationVersification(t.id);
       let left = maxVerses, truncated = false;
       const passages = refs.map((ref) => {
+        const display = bookVersification(t.id, ref.bookKey);
         let book = stmts.bookByName.get(ref.bookKey);
         if (!book) return { ref, verses: [], error: `${ref.book} is not in ${t.code}` };
         // A translation whose only Esther/Daniel is the Greek one (Brenton,
@@ -1207,7 +1229,7 @@ function createQueries(db) {
           const alt = stmts.bookByName.get(GREEK_STAND_IN[ref.bookKey]);
           if (alt && stmts.translationHasBook.get(t.id, alt.id)) book = alt;
         }
-        let lo = ref.startKey, hi = ref.endKey, approximate = false;
+        let lo = ref.startKey, hi = ref.endKey, approximate = false, runs = null;
         if (display !== PIVOT_VERSIFICATION) {
           const idx = buildVersificationIndex(versificationReady ? queries.getVersificationLinks(ref.bookKey) : []);
           const end = (key, isEnd) => {
@@ -1256,9 +1278,27 @@ function createQueries(db) {
               }
             }
           }
+          // The end landing in an earlier chapter than the start (Romans
+          // 16:20-27, where 16:25-27 are 14:24-26) makes separate stretches:
+          // what lies between them isn't part of the passage.
+          if (Math.floor(b / 1000) < Math.floor(a / 1000)) {
+            runs = [];
+            for (let c = c1; c <= Math.floor(hi / 1000); c++) {
+              const from = c === c1 ? lo % 1000 : 1, to = c === Math.floor(hi / 1000) ? Math.min(hi % 1000, 200) : 200;
+              for (let v = from; v <= to; v++) {
+                const r = convertVerse(idx, c, v, PIVOT_VERSIFICATION, display);
+                if (!r) continue;
+                const k = r.chapter * 1000 + r.verse, kEnd = r.chapter * 1000 + (r.verseEnd || r.verse), run = runs[runs.length - 1];
+                if (run && k >= run[0] && k <= run[1] + 1) run[1] = Math.max(run[1], kEnd);
+                else runs.push([k, kEnd]);
+              }
+            }
+            min = runs[0][0]; max = runs[0][1];
+          }
           lo = min; hi = max;
         }
-        const verses = left > 0 ? stmts.passageVerses.all(t.id, book.id, lo, hi, left + 1) : [];
+        const verses = left > 0
+          ? (runs || [[lo, hi]]).flatMap(([from, to]) => stmts.passageVerses.all(t.id, book.id, from, to, left + 1)) : [];
         if (verses.length > left) { verses.length = left; truncated = true; }
         left -= verses.length;
         const out = { ref, verses };
@@ -1297,7 +1337,6 @@ function createQueries(db) {
       if (!xrefsReady) throw httpError('Cross-reference data is not available', 503);
       const tid = requireInt(translationId, 'translationId');
       if (!Array.isArray(passages) || !passages.length) throw httpError('No passage given', 400);
-      const display = translationVersification(tid);
       const rows = [];
 
       passages.forEach((p) => {
@@ -1306,6 +1345,7 @@ function createQueries(db) {
         const fv = requireInt(p.fromVerse, 'fromVerse');
         const tv = requireInt(p.toVerse, 'toVerse');
         const idx = versificationIndexFor(bk);
+        const display = bookVersification(tid, bk);
 
         xrefVersificationsCache.forEach((ds) => {
           // The passage in the dataset's numbering, as runs of verses: one
@@ -1327,10 +1367,11 @@ function createQueries(db) {
           const seenOut = new Set(), seenIn = new Set();
           const add = (r, from) => {
             const other = versificationIndexFor(r.book.toLowerCase());
+            const shown = bookVersification(tid, r.book.toLowerCase());
             const raw = { chapter: r.chapter, verse: r.verse, verseEnd: r.verseEnd > r.verse ? r.verseEnd : null };
             const to = r.verse
-              ? convertSpan(other, r.chapter, r.verse, raw.verseEnd, ds, display)
-              : { chapter: convertChapter(other, r.chapter, ds, display), verse: 0, verseEnd: null, approximate: false };
+              ? convertSpan(other, r.chapter, r.verse, raw.verseEnd, ds, shown)
+              : { chapter: convertChapter(other, r.chapter, ds, shown), verse: 0, verseEnd: null, approximate: false };
             rows.push({
               book: r.book, votes: r.votes, versification: ds, raw,
               ...(to || { chapter: raw.chapter, verse: raw.verse, verseEnd: raw.verseEnd, approximate: false }),
@@ -1367,7 +1408,7 @@ function createQueries(db) {
       return {
         references: mergeReferences(rows).map(({ raw, versification, ...r }) => ({
           ...r,
-          sourceLabel: versification === display ? null
+          sourceLabel: versification === bookVersification(tid, r.book.toLowerCase()) ? null
             : raw.chapter + (raw.verse ? ':' + raw.verse + (raw.verseEnd > raw.verse ? '–' + raw.verseEnd : '') : ''),
           text: r.verse && !r.noEquivalent ? fetchVerseText(tid, r.book, r.chapter, r.verse, r.verseEnd || r.verse) : null,
         })),

@@ -3910,6 +3910,10 @@ function convertVerse(idx, chapter, verse, from, to){
   var out = pivotStep(idx, mid.chapter, mid.verse, PIVOT_VERSIFICATION, to);
   if (!out) return null;
   out.approximate = !!(out.approximate || mid.approximate);
+  // The label says where the verse is numbered differently from where we
+  // started, not from the standard address in between.
+  if (out.label === chapter + ':' + verse) out.label = null;
+  else if (!out.label && (out.chapter !== chapter || out.verse !== verse)) out.label = out.chapter + ':' + out.verse;
   return out;
 }
 
@@ -6039,8 +6043,8 @@ async function moduleContextForPane(paneIndex, key){
   if (t){
     var bookKey = t.bookKey;
     var nt = isNtBookKey(bookKey);
-    var trad = translationVersInfo(tid).ot;
-    if (nt && trad !== 'VUL') trad = PIVOT_VERSIFICATION; // only the Vulgate numbers any NT verse its own way
+    var trad = bookVersification(tid, bookKey);
+    if (nt && trad !== 'VUL' && trad !== 'BYZ') trad = PIVOT_VERSIFICATION; // the others number the NT the standard way
     var standard = { chapter: t.chapter, fromVerse: t.fromVerse, toVerse: t.toVerse, approximate: false };
     if (trad !== PIVOT_VERSIFICATION){
       var idx = versificationIndexFor(await ensureVersificationDiffs(bookKey));
@@ -6048,8 +6052,13 @@ async function moduleContextForPane(paneIndex, key){
         var r = convertVerse(idx, t.chapter, t.fromVerse, trad, PIVOT_VERSIFICATION);
         standard = r ? { chapter: r.chapter, fromVerse: r.verse, toVerse: r.verseEnd || r.verse, approximate: !!r.approximate } : null;
       } else {
+        // Part of a chapter: both its ends, if they stay in one chapter.
+        var a = t.toVerse < 999 && convertVerse(idx, t.chapter, t.fromVerse, trad, PIVOT_VERSIFICATION);
+        var b = a && convertVerse(idx, t.chapter, t.toVerse, trad, PIVOT_VERSIFICATION);
         var ch = convertChapter(idx, t.chapter, trad, PIVOT_VERSIFICATION);
-        standard = { chapter: ch, fromVerse: 1, toVerse: 999, approximate: ch !== t.chapter };
+        if (a && b && a.chapter === b.chapter && (b.verseEnd || b.verse) >= a.verse){
+          standard = { chapter: a.chapter, fromVerse: a.verse, toVerse: b.verseEnd || b.verse, approximate: !!(a.approximate || b.approximate) };
+        } else standard = { chapter: ch, fromVerse: 1, toVerse: 999, approximate: ch !== t.chapter };
       }
     }
     target = {
@@ -6097,8 +6106,8 @@ async function moduleRefForPane(refText, paneIndex){
   var parsed = parseReferenceList(refText);
   if (!parsed.refs.length || parsed.refs.length > 1) return refText;
   var r = parsed.refs[0];
-  if (!r.bookKey || isNtBookKey(r.bookKey)) return refText;
-  var trad = translationVersInfo(currentTabTranslationId(paneIndex)).ot;
+  if (!r.bookKey) return refText;
+  var trad = bookVersification(currentTabTranslationId(paneIndex), r.bookKey);
   if (trad === PIVOT_VERSIFICATION) return refText;
   var idx = versificationIndexFor(await ensureVersificationDiffs(r.bookKey));
   var v = r.startKey % 1000;
@@ -6112,8 +6121,12 @@ async function moduleRefForPane(refText, paneIndex){
   var last = c.verseEnd || c.verse;           // one standard verse can be two here (22:1 -> LXX 21:1-2)
   var vEnd = r.endKey % 1000;
   if (r.chapterEnd === r.chapterStart && vEnd > v){
-    var e = convertVerse(idx, r.chapterStart, vEnd, PIVOT_VERSIFICATION, trad);
-    if (e && e.chapter === c.chapter) last = Math.max(last, e.verseEnd || e.verse);
+    // The furthest verse still in the chapter the passage starts in (the end
+    // of Romans 16:20-27 can be 14:26).
+    for (; vEnd > v; vEnd--){
+      var e = convertVerse(idx, r.chapterStart, vEnd, PIVOT_VERSIFICATION, trad);
+      if (e && e.chapter === c.chapter){ last = Math.max(last, e.verseEnd || e.verse); break; }
+    }
   }
   if (last > c.verse) out += '-' + last;
   return out;
@@ -9810,11 +9823,10 @@ function tabTranslationIds(tab){
 // (LXX Psalms, Joel, Malachi, ...). Those columns can't know in advance
 // which chapters they'll be asked for, so they load the whole book, as
 // every column used to; every other case loads just the chapters named.
-function columnNeedsWholeBook(tab, translationId){
+function columnNeedsWholeBook(tab, translationId, refs){
   if (!tab.compareMode || !tab.alignVersification) return false;
   var ids = tab.compareTranslationIds;
-  return ids.length > 1 && ids[0] !== translationId &&
-    translationVersification(translationId) !== translationVersification(ids[0]);
+  return ids.length > 1 && ids[0] !== translationId && tabHasMixedVersification([ids[0], translationId], refs);
 }
 
 // True when everything these references need is already in memory for
@@ -9823,7 +9835,7 @@ function columnNeedsWholeBook(tab, translationId){
 function tabRefsCached(tab, refs){
   return tabTranslationIds(tab).every(function(id){
     var c = translationCache(id);
-    var whole = columnNeedsWholeBook(tab, id);
+    var whole = columnNeedsWholeBook(tab, id, refs);
     return refs.every(function(ref){
       var info = c.chapterInfo[ref.bookKey];
       if (!info) return false;
@@ -10120,10 +10132,8 @@ function renderCompareRangesInto(refs, pane, translationIds, alignVersification)
   var wordRegistry = pane.wordRegistry;
   var footnotes = [];
 
-  var primaryVersification = translationVersification(translationIds[0]);
   var otherIds = translationIds.slice(1);
   var otherCaches = otherIds.map(translationCache);
-  var otherVersifications = otherIds.map(translationVersification);
   var colCount = translationIds.length;
   var html = [];
 
@@ -10138,9 +10148,10 @@ function renderCompareRangesInto(refs, pane, translationIds, alignVersification)
   primary.summaries.forEach(function(summary, refIdx){
     html.push('<div class="vg-row"><div class="vg-cell vg-refline-cell" style="grid-column:1 / -1;' + (refIdx > 0 ? 'margin-top:10px;' : '') + '">' +
       escapeHtml(bookChapterLabel(summary.book)) + ' ' + rangeLabel(summary.matched) + '</div></div>');
-    // Verse-numbering diffs are only ever recorded for the OT, and only
-    // matter at all when this row's columns actually mix MT/LXX — cheap
-    // to look up per book once rather than per verse.
+    // Numbering is looked up per book, once, rather than per verse; the
+    // links only matter when this row's columns actually differ.
+    var primaryVersification = bookVersification(translationIds[0], summary.bookKey);
+    var otherVersifications = otherIds.map(function(id){ return bookVersification(id, summary.bookKey); });
     var diffRows = alignVersification ? (state.versificationDiffCache[summary.bookKey] || []) : [];
     summary.matched.forEach(function(verse){
       html.push('<div class="vg-row">');
@@ -10290,7 +10301,7 @@ function renderPaneContent(refs, pane, tab){
 // given references, in parallel.
 function ensureTabTranslationsLoaded(tab, refs){
   var loads = tabTranslationIds(tab).map(function(id){
-    return ensureRefsLoaded(id, refs, columnNeedsWholeBook(tab, id));
+    return ensureRefsLoaded(id, refs, columnNeedsWholeBook(tab, id, refs));
   });
   // Compare mode may need versification_diffs to align mixed MT/LXX
   // columns (see toggleAlignVersification) — loaded alongside the
@@ -11118,13 +11129,30 @@ function translationVersification(id){
   return translationVersInfo(id).ot;
 }
 
+// The same for one book. Romans is its own case where a translation has the
+// closing doxology at 14:24-26 (the Byzantine text's place) and not 16:25-27;
+// listTranslations says which do. Mirrors db-queries.js.
+function bookVersification(id, bookKey){
+  if (bookKey === 'romans'){
+    var info = findTranslationInfo(id);
+    if (info && info.byzantineRomans) return 'BYZ';
+  }
+  return translationVersification(id);
+}
+
 // Whether a compare column set actually mixes MT- and LXX-numbered
 // translations — the align toggle has nothing to do (and stays hidden)
 // otherwise.
-function tabHasMixedVersification(ids){
+// refs: what the tab shows, for a book numbered apart from the rest of its Bible.
+function tabHasMixedVersification(ids, refs){
   if (!ids || ids.length < 2) return false;
-  var first = translationVersification(ids[0]);
-  return ids.some(function(id){ return translationVersification(id) !== first; });
+  var mixed = function(numbering){
+    var first = numbering(ids[0]);
+    return ids.some(function(id){ return numbering(id) !== first; });
+  };
+  return mixed(translationVersification) || (refs || []).some(function(r){
+    return mixed(function(id){ return bookVersification(id, r.bookKey); });
+  });
 }
 
 // Rebuilds a pane's compare button state, chip row, and "add" dropdown to
@@ -11210,7 +11238,7 @@ function syncCompareBar(paneIndex){
   // aligns to, so "force LXX to conform to MT" vs. "force MT to conform
   // to LXX" is just a matter of which one you put first.
   if (pane.compareAlignBtnEl){
-    var mixed = tabHasMixedVersification(ids);
+    var mixed = tabHasMixedVersification(ids, tab.refs);
     pane.compareAlignBtnEl.hidden = !mixed;
     if (mixed){
       pane.compareAlignBtnEl.classList.toggle('active', !!tab.alignVersification);

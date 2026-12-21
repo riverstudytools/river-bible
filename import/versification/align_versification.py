@@ -622,7 +622,10 @@ def main():
         codes = pcodes
         if pb == 'Psalms':
             codes = [c for c in pcodes if c != 'KJV'] or pcodes   # KJV prints titles inside verse 1
-        return corpus.english(codes, pb)
+        verses = corpus.english(codes, pb)
+        if pb == 'Romans':   # WEB's doxology is at 14:24-26, not a standard address (KJV has it at 16:25-27)
+            verses = [x for x in verses if tuple(x[0]) not in ((14, 24), (14, 25), (14, 26))]
+        return verses
 
     identity = lambda s: [(s, 1.0)]
     dictionary = identity

@@ -43,6 +43,10 @@ WHAT CHANGED FROM v1
    can't share a table with Brenton. The app treats it as the LXX text
    type for links and labels (index.html's VERS_FAMILY).
 
+   BYZ is Romans only: the Byzantine text has the closing doxology at
+   14:24-26, not 16:25-27. It is never a translation's tag; the app uses it
+   for Romans in any translation that has a 14:24 and no 16:25.
+
 THE PIVOT IS A REFERENCE SPACE, NOT A TRANSLATION
 -------------------------------------------------
 Conversion goes X -> pivot -> Y. The pivot ('MT', spelled that way for
@@ -124,7 +128,9 @@ except ImportError:      # resolver is optional; BOOK_CODE_MAP alone still works
     book_codes = None
 
 PIVOT = "MT"
-VALID_TRADITIONS = {"MT", "LXX", "VUL", "SWETE"}
+# BYZ is not a translation's tag: the app uses it for Romans alone, wherever the
+# doxology stands at 14:24-26 (see bookVersification in db-queries.js).
+VALID_TRADITIONS = {"MT", "LXX", "VUL", "SWETE", "BYZ"}
 
 BOOK_CODE_MAP = {
     # Protestant OT

@@ -13,6 +13,7 @@
 # gave to the verse before or after (checked against both texts).
 # Vulgate (Douay-Rheims): the same, checked against the WEB and Douay texts; the
 # VUL rows are Douay verses that hold two of the standard ones.
+# BYZ: the Romans doxology, 14:24-26 in the Byzantine text (HFB, MSB, WEB).
 book	from_tradition	from_chapter	from_verse	to_tradition	to_ref
 psalms	MT	16	1	LXX	15:1
 psalms	MT	16	2	LXX	15:2
@@ -92,3 +93,6 @@ psalms	VUL	76	1	MT	77:1
 psalms	VUL	76	2	MT	77:1
 psalms	VUL	99	1	MT	100:1
 psalms	VUL	138	1	MT	139:1
+romans	MT	16	25	BYZ	14:24
+romans	MT	16	26	BYZ	14:25
+romans	MT	16	27	BYZ	14:26
