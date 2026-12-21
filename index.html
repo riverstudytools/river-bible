@@ -3255,7 +3255,7 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
           <label class="menu-row-label" for="settingsUpdateUrlInput">Release Page</label>
           <input type="text" id="settingsUpdateUrlInput" class="settings-text-input" placeholder="https://github.com/owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false">
         </div>
-        <p class="settings-hint" id="settingsUpdateHint">River checks its GitHub Releases when it starts and downloads new versions in the background. Updates apply the next time you restart.</p>
+        <p class="settings-hint" id="settingsUpdateHint">River checks its GitHub Releases when it starts and downloads new versions in the background. They install when you close River, so the next start is the new version.</p>
         <div class="settings-import-export">
           <button type="button" class="btn flat" id="settingsUpdateCheckBtn">Check Now</button>
           <span class="settings-hint" id="settingsUpdateStatus" aria-live="polite"></span>
@@ -6034,7 +6034,7 @@ function findModuleFrameBySource(source){
 async function moduleContextForPane(paneIndex, key){
   var pane = panes[paneIndex];
   var tid = currentTabTranslationId(paneIndex);
-  var t = xrefsTargetForPane(pane);
+  var t = verseOrChapterTarget(pane);
   var target = null;
   if (t){
     var bookKey = t.bookKey;
@@ -6724,8 +6724,8 @@ function openModuleSearchResult(paneIndex, key, idx, newTabForced){
 
 // mode === 'xrefs' shares the tab-switch entry point above but derives
 // its target from the reading pane's own state rather than a remembered
-// word: exactly one verse selected (pane.selectedVerses — see
-// handleVerseNumberClick) filters down to that verse; otherwise it falls
+// word: any selected verses (pane.selectedVerses — see
+// handleVerseNumberClick) filter down to those verses; otherwise it falls
 // back to the whole range currently rendered in the pane (see
 // paneOpenChapterRange) — "the verses that are open". See
 // xrefsTargetForPane.
@@ -6752,7 +6752,8 @@ function paneOpenChapterRange(pane){
   return { book: ref.book, bookKey: ref.bookKey, chapter: ref.chapterStart, fromVerse: fromVerse, toVerse: toVerse, filtered: false };
 }
 
-function xrefsTargetForPane(pane){
+// The sole selected verse, else the open chapter: what a module is told is in view.
+function verseOrChapterTarget(pane){
   var vkey = soleSelectedVkey(pane);
   if (vkey){
     var loc = parseVkey(vkey);
@@ -6761,12 +6762,36 @@ function xrefsTargetForPane(pane){
   return paneOpenChapterRange(pane);
 }
 
+// What the Xrefs tab covers: every selected verse, else the open chapter.
+// passages is what getCrossReferences takes, one entry per run of verses.
+function xrefsTargetForPane(pane){
+  var locs = Object.keys(pane.selectedVerses || {}).map(parseVkey).filter(Boolean);
+  if (!locs.length){
+    var open = paneOpenChapterRange(pane);
+    return open && { filtered: false, passages: [{ book: open.book, bookKey: open.bookKey, chapter: open.chapter, fromVerse: open.fromVerse, toVerse: open.toVerse }] };
+  }
+  var order = function(l){ var o = BOOK_ORDER[l.book.toLowerCase()]; return o === undefined ? 999 : o; };
+  locs.sort(function(a, b){
+    return order(a) - order(b) || a.book.localeCompare(b.book) || a.chapter - b.chapter || a.verse - b.verse;
+  });
+  var passages = [];
+  locs.forEach(function(l){
+    var last = passages[passages.length - 1];
+    if (last && last.book === l.book && last.chapter === l.chapter && l.verse === last.toVerse + 1) last.toVerse = l.verse;
+    else passages.push({ book: l.book, bookKey: l.book.toLowerCase(), chapter: l.chapter, fromVerse: l.verse, toVerse: l.verse });
+  });
+  return { filtered: true, passages: passages };
+}
+
 function xrefsQueryKey(t, translationId){
-  return t ? [t.bookKey, t.chapter, t.fromVerse, t.toVerse, translationId].join('_') : null;
+  return t ? t.passages.map(function(p){ return [p.bookKey, p.chapter, p.fromVerse, p.toVerse].join('_'); }).join('|') + '|' + t.filtered + '|' + translationId : null;
 }
 
 function xrefsTitle(t){
-  return bookChapterLabel(t.book) + ' ' + t.chapter + (t.filtered ? ':' + t.fromVerse : '');
+  if (!t.filtered) return bookChapterLabel(t.passages[0].book) + ' ' + t.passages[0].chapter;
+  return formatVerseList(t.passages.map(function(p){
+    return { book: p.book, chapter: p.chapter, start: p.fromVerse, end: p.toVerse };
+  }));
 }
 
 function switchToXrefsMode(paneIndex){
@@ -6780,7 +6805,7 @@ function switchToXrefsMode(paneIndex){
     return;
   }
   var key = xrefsQueryKey(target, currentTabTranslationId(paneIndex));
-  if (pane.xrefsQueryKey === key && pane.xrefsData){
+  if (pane.xrefsQueryKey === key && pane.xrefsData && pane.xrefsData.references){
     setSidebarMode(paneIndex, 'xrefs', xrefsTitle(target));
     renderXrefsSidebar(paneIndex);
     return;
@@ -7088,6 +7113,8 @@ document.addEventListener('click', function(e){
 
     var card = e.target.closest('.result-card');
     if (!card) return;
+    // The click that ends a drag over the card's text selected it; it isn't a click on the card.
+    if (!e.target.closest('[data-mode]') && hasTextSelectionIn(card)) return;
     var idx = parseInt(card.getAttribute('data-idx'), 10);
     var pane = panes[paneIndex];
     var result = pane.sidebarMode === 'occurrences'
@@ -8051,28 +8078,16 @@ function fitOccGlossRow(pane){
 }
 
 /* ---------------- cross references sidebar ----------------
-   Two ways in, both driven by the reading pane's own state rather than
-   an explicit query box (see xrefsTargetForPane above): with exactly one
-   verse selected (pane.selectedVerses, via verse-number click-to-select)
-   it's filtered to that verse; otherwise it's the whole range currently
-   rendered in the pane (paneOpenChapterRange) — so it always reflects
-   "whatever's open" without the person having to click anything. Reuses
-   the same per-pane sidebar as search/word study/occurrences (see
-   setSidebarMode above), and the same .result-card/openSearchResult
-   machinery the search sidebar uses for its Verse/Context/Chapter
-   buttons.
+   Driven by the reading pane's own state rather than a query box (see
+   xrefsTargetForPane above): the selected verses if there are any, else the
+   whole range currently rendered. Reuses the per-pane sidebar and the
+   .result-card/openSearchResult machinery the search sidebar uses for its
+   Verse/Context/Chapter buttons.
 
-   getCrossReferences returns both directions: outbound (sourced from a
-   verse in the queried range — "cites") and inbound (targeting a verse
-   in the queried range — "cited by", the reverse of outbound, using
-   idx_xrefs_to). buildXrefGroups below decides how those get grouped for
-   display: in the whole-open-range case, outbound sorts before inbound
-   ("the ones sourced from that chapter at the top"); in the
-   filtered-to-one-verse case, direction stops mattering and it's instead
-   split into exact matches (top) vs. inbound rows whose target is a
-   range that merely includes the selected verse rather than being it
-   ("larger than the verse", bottom) — an inbound row's own target range
-   is carried as targetVerseStart/targetVerseEnd for exactly this test.
+   getCrossReferences returns each place once: references to the same or
+   overlapping verses arrive merged into the widest span, whichever way they
+   point, with `from` listing every open verse they are tied to. A card says
+   so in its "from" line. buildXrefGroups decides the grouping.
 
    Backed by build_xrefs.py's cross_references table (see db-queries.js)
    — an older bible.sqlite that never had that importer run against it
@@ -8109,10 +8124,10 @@ async function openXrefsSidebar(paneIndex, target){
 
   var requestId = ++pane.xrefsRequestId;
   try {
-    var result = await getCrossReferences(currentTabTranslationId(paneIndex), target.bookKey, target.chapter, target.fromVerse, target.toVerse);
+    var result = await getCrossReferences(currentTabTranslationId(paneIndex), target.passages);
     if (pane.sidebarMode !== 'xrefs' || requestId !== pane.xrefsRequestId) return; // superseded
     pane.xrefsLoading = false;
-    pane.xrefsData = Object.assign({}, target, { outbound: result.outbound || [], inbound: result.inbound || [] });
+    pane.xrefsData = Object.assign({}, target, { references: result.references || [] });
     renderXrefsSidebar(paneIndex);
   } catch (err){
     if (pane.sidebarMode !== 'xrefs' || requestId !== pane.xrefsRequestId) return;
@@ -8120,7 +8135,7 @@ async function openXrefsSidebar(paneIndex, target){
     // lookup failure — either way there's simply nothing to show for
     // this range, same graceful degradation as ensureVersificationDiffs.
     pane.xrefsLoading = false;
-    pane.xrefsData = Object.assign({}, target, { outbound: [], inbound: [] });
+    pane.xrefsData = Object.assign({}, target, { references: [] });
     renderXrefsSidebar(paneIndex);
   }
 }
@@ -8137,41 +8152,60 @@ function refreshXrefsForTranslation(paneIndex){
   var pane = panes[paneIndex];
   if (pane.sidebarMode !== 'xrefs' || !pane.xrefsData || !pane.searchSidebarOpen) return; // closed: the tab's own query key notices the new translation when it's reopened
   var d = pane.xrefsData;
-  openXrefsSidebar(paneIndex, { book: d.book, bookKey: d.bookKey, chapter: d.chapter, fromVerse: d.fromVerse, toVerse: d.toVerse, filtered: d.filtered });
+  openXrefsSidebar(paneIndex, { passages: d.passages, filtered: d.filtered });
 }
 
-// Decides grouping + sort order for one xrefs result set — see the block
-// comment above for what each mode means. Returns an array of
-// { label, items } groups (empty groups included; renderXrefsSidebar
-// skips them), each item tagged with .direction ('out'|'in') for
-// renderXrefCardHtml's "cites"/"cited by" arrow.
+// Groups one result set; references arrive best-voted first and stay so.
+// For selected verses: those tied to a selected verse itself, then those that
+// only refer to a wider passage around it. For an open chapter: those the
+// chapter makes, then those made to it from elsewhere. Returns
+// [{ label, items }], empty groups included (renderXrefsSidebar skips them).
 function buildXrefGroups(data){
-  var byVotesDesc = function(a, b){ return b.votes - a.votes; };
-  var outbound = (data.outbound || []).map(function(r){ return Object.assign({ direction: 'out' }, r); });
-  var inbound = (data.inbound || []).map(function(r){ return Object.assign({ direction: 'in' }, r); });
-
-  if (data.filtered){
-    var v = data.fromVerse;
-    var exact = outbound.slice(); // every outbound row is exact by construction — from_verse is never a range
-    var broader = [];
-    inbound.forEach(function(r){
-      var isExact = r.targetVerseStart === v && r.targetVerseEnd === v;
-      (isExact ? exact : broader).push(r);
+  var refs = data.references || [];
+  var isSelected = function(f, v){
+    return data.passages.some(function(p){
+      return p.bookKey === f.bookKey && p.chapter === f.chapter && v >= p.fromVerse && v <= p.toVerse;
     });
-    exact.sort(byVotesDesc);
-    broader.sort(byVotesDesc);
-    return [
-      { label: null, items: exact },
-      { label: 'Broader passages (cover more than just this verse)', items: broader }
-    ];
-  }
-
-  outbound.sort(byVotesDesc);
-  inbound.sort(byVotesDesc);
+  };
+  var isMain = function(r){
+    return r.from.some(function(f){
+      if (f.direction === 'out') return true;
+      if (!data.filtered || !f.start) return false;
+      for (var v = f.start; v <= f.end; v++) if (!isSelected(f, v)) return false;
+      return true;
+    });
+  };
   return [
-    { label: 'From this chapter', items: outbound },
-    { label: 'Referencing this chapter', items: inbound }
+    { label: data.filtered ? null : 'From this chapter', items: refs.filter(isMain) },
+    { label: data.filtered ? 'Broader passages (cover more than just the selection)' : 'Referencing this chapter',
+      items: refs.filter(function(r){ return !isMain(r); }) }
   ];
+}
+
+// "Matthew 6:6, 9–13; 7:1": verses [{ book, chapter, start, end }] with
+// overlapping and adjoining ones joined. start 0 is the whole chapter, named
+// only when no verse of that chapter is.
+function formatVerseList(list){
+  var chapters = [];
+  list.forEach(function(x){
+    var c = chapters.filter(function(k){ return k.book === x.book && k.chapter === x.chapter; })[0];
+    if (!c) chapters.push(c = { book: x.book, chapter: x.chapter, runs: [] });
+    if (x.start) c.runs.push([x.start, x.end || x.start]);
+  });
+  var lastBook = null;
+  return chapters.map(function(c){
+    var runs = [];
+    c.runs.sort(function(a, b){ return a[0] - b[0]; }).forEach(function(r){
+      var last = runs[runs.length - 1];
+      if (last && r[0] <= last[1] + 1) last[1] = Math.max(last[1], r[1]);
+      else runs.push(r.slice());
+    });
+    var name = c.book === lastBook ? '' : bookChapterLabel(c.book) + ' ';
+    lastBook = c.book;
+    return name + c.chapter + (runs.length ? ':' + runs.map(function(r){
+      return r[0] + (r[1] > r[0] ? '–' + r[1] : '');
+    }).join(', ') : '');
+  }).join('; ');
 }
 
 // Truncates verse text to XREF_SNIPPET_WORD_LIMIT words with a Show
@@ -8201,30 +8235,11 @@ function formatXrefRange(book, chapter, verseStart, verseEnd){
   return book + ' ' + chapter + ':' + verseStart + (verseEnd && verseEnd !== verseStart ? '\u2013' + verseEnd : '');
 }
 
-// data is the queried range this card's group came from (openXrefsSidebar's
-// target/pane.xrefsData). Regardless of direction, "from" here always
-// means the specific verse within the open passage (data's range) and
-// "to" always means the other reference — an outbound row's target or
-// an inbound row's citing location — so the label doesn't flip depending
-// on which way the underlying xrefs-table row happens to point.
-//
-// An outbound row carries its own source verse (sourceVerse, from
-// db-queries.js's cr.from_verse — pinpointing exactly which verse of the
-// queried range this row comes from, even in the whole-open-range case)
-// alongside its target (the "to" side). An inbound row is the mirror
-// image: it carries its own citing location (the "to" side here) plus,
-// via targetVerseStart/targetVerseEnd, exactly which verse(s) of the
-// queried range it targets (the "from" side) — see buildXrefGroups above
-// for why that's tracked per-row instead of just reusing data's own
-// range.
+// One card: the other passage, then the verses of the open passage it is tied
+// to (r.from, from both directions). data is pane.xrefsData.
 function renderXrefCardHtml(r, idx, data){
-  // r.verse === 0 is build_xrefs.py's sentinel for a "loose",
-  // chapter-level reference (e.g. "1 Corinthians 15:5" -> the whole of
-  // "Luke 24") rather than a specific verse — applies to either side:
-  // an outbound row's own verse (its target) or an inbound row's own
-  // verse (the citing verse). No verse text to show (db-queries.js
-  // already returns text: null for these), and only a Chapter link
-  // makes sense: there's no single verse for Verse/Context to open.
+  // r.verse === 0 is a whole-chapter reference (build_xrefs.py's sentinel):
+  // no verse text to show, and only a Chapter button makes sense.
   if (r.noEquivalent){
     // This dataset's cross-reference falls in a passage that has no
     // equivalent verse in the pane's own versification (e.g. a Douay
@@ -8238,18 +8253,11 @@ function renderXrefCardHtml(r, idx, data){
   }
 
   var isChapterLevel = !r.verse;
-  var fromLabel, toLabel;
-  if (r.direction === 'out'){
-    fromLabel = r.sourceVerse
-      ? formatXrefRange(data.book, data.chapter, r.sourceVerse, r.sourceVerse)
-      : formatXrefRange(data.book, data.chapter, data.fromVerse, data.toVerse);
-    toLabel = isChapterLevel ? (bookChapterLabel(r.book) + ' ' + r.chapter) : formatXrefRange(r.book, r.chapter, r.verse, r.verseEnd);
-  } else {
-    toLabel = isChapterLevel ? (bookChapterLabel(r.book) + ' ' + r.chapter) : formatXrefRange(r.book, r.chapter, r.verse, r.verseEnd);
-    fromLabel = r.targetVerseStart
-      ? formatXrefRange(data.book, data.chapter, r.targetVerseStart, r.targetVerseEnd)
-      : (bookChapterLabel(data.book) + ' ' + data.chapter);
-  }
+  var toLabel = formatXrefRange(r.book, r.chapter, r.verse, r.verseEnd);
+  var fromLabel = formatVerseList(r.from.map(function(f){
+    var p = data.passages.filter(function(x){ return x.bookKey === f.bookKey; })[0];
+    return { book: p ? p.book : f.bookKey, chapter: f.chapter, start: f.start, end: f.end };
+  }));
 
   // When this row came from a dataset numbered differently than the
   // pane's own translation, show the source's own numbering alongside
@@ -10798,6 +10806,28 @@ function updateClearBtn(paneIndex){
   pane.clearRefBtnEl.hidden = !pane.refInputEl.value;
 }
 
+// With a mouse, a click into the reference bar selects all of it, ready to be
+// typed over, unless it lands on the text itself: then the cursor goes between
+// those letters, as usual. Once the bar has the focus, clicks are ordinary.
+var refMeasureCtx = document.createElement('canvas').getContext('2d');
+function isOnInputText(input, clientX){
+  var cs = getComputedStyle(input);
+  refMeasureCtx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  if ('letterSpacing' in refMeasureCtx) refMeasureCtx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+  var start = input.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) - input.scrollLeft;
+  return clientX >= start && clientX <= start + refMeasureCtx.measureText(input.value).width;
+}
+function selectAllOnBlankClick(input){
+  var pending = false;
+  input.addEventListener('pointerdown', function(e){
+    pending = e.pointerType === 'mouse' && e.button === 0 && document.activeElement !== input && !isOnInputText(input, e.clientX);
+  });
+  input.addEventListener('click', function(){
+    if (pending && input.selectionStart === input.selectionEnd) input.select(); // a drag keeps what it selected
+    pending = false;
+  });
+}
+
 [0, 1].forEach(function(paneIndex){
   var pane = panes[paneIndex];
   pane.goBtnEl.addEventListener('click', function(){ state.focusedPaneIndex = paneIndex; updatePaneFocusStyling(); doSearch(paneIndex); });
@@ -10815,6 +10845,7 @@ function updateClearBtn(paneIndex){
     state.focusedPaneIndex = paneIndex;
     updatePaneFocusStyling();
   });
+  selectAllOnBlankClick(pane.refInputEl);
   pane.clearRefBtnEl.addEventListener('click', function(){
     pane.refInputEl.value = '';
     updateClearBtn(paneIndex);
@@ -11864,14 +11895,14 @@ panes.forEach(function(pane){
    Selection is per-pane and lives in pane.selectedVerses (a set of
    data-vkey strings, see the vnum markup built in renderRangesInto) —
    it's reset on every re-render. On touch screens a long press on a
-   verse number does what Ctrl/Cmd-click does. The 'copy' handler further down reads
-   this before it looks at the ordinary browser text selection, so
-   Ctrl/Cmd-C copies whatever verses are picked this way. */
+   verse number does what Ctrl/Cmd-The 'copy' handler further down copies
+   the verses picked this way unless text was selected after them. */
 
 function handleVerseNumberClick(e, pane, vnumEl){
   var vkey = vnumEl.getAttribute('data-vkey');
   if (!vkey) return;
   if (!pane.selectedVerses) pane.selectedVerses = {};
+  pane.verseSelectionSeq = ++selectionSeq;
   var additive = e.ctrlKey || e.metaKey;
   if (additive){
     if (pane.selectedVerses[vkey]) delete pane.selectedVerses[vkey];
@@ -11885,10 +11916,8 @@ function handleVerseNumberClick(e, pane, vnumEl){
   // If the Xrefs tab is already open, keep it in step with whichever
   // verse is now selected — this is what lets the cross-reference list
   // "follow" the reader without a separate scroll-tracking mechanism
-  // (see switchToXrefsMode/openXrefsSidebar): a fresh sole selection
-  // fetches that verse's xrefs, and an empty or multi-verse selection
-  // falls back to the "click a verse number" prompt rather than showing
-  // stale data for whatever was selected before.
+  // (see switchToXrefsMode/openXrefsSidebar): the selected verses' xrefs,
+  // or the open chapter's when the selection is cleared.
   // Not when the sidebar has been closed — see the same check in renderTabIntoPane.
   if (pane.sidebarMode === 'xrefs' && pane.searchSidebarOpen) switchToXrefsMode(pane.index);
   if (isModuleMode(pane.sidebarMode)) pushModuleContext(pane.index);
@@ -11937,6 +11966,13 @@ panes.forEach(function(pane){
   });
 });
 
+// Which was made last, a click on verse numbers or a drag over text: Copy takes that one.
+var selectionSeq = 0, lastTextSelectionSeq = 0;
+function hasTextSelectionIn(el){
+  var sel = window.getSelection();
+  return !!sel && sel.rangeCount > 0 && !sel.isCollapsed && sel.getRangeAt(0).intersectsNode(el);
+}
+
 function updateVerseSelectionUI(pane){
   var nums = pane.bibleTextEl.querySelectorAll('.vnum');
   for (var i = 0; i < nums.length; i++){
@@ -11962,6 +11998,7 @@ function updateVerseSelectionUI(pane){
 document.addEventListener('selectionchange', function(){
   var sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+  lastTextSelectionSeq = ++selectionSeq;
   var anchorNode = sel.anchorNode;
   for (var i = 0; i < panes.length; i++){
     var pane = panes[i];
@@ -12135,12 +12172,18 @@ function buildVerseSelectionCopyText(pane){
 }
 
 document.addEventListener('copy', function(e){
-  // Click-selected verse numbers (see handleVerseNumberClick) take
-  // priority over an ordinary text drag-selection when present, since
-  // they're the more deliberate action and a stray leftover text
-  // selection from before the click shouldn't win.
+  // Text selected in a box (the reference bar, a search box) copies as it is.
+  var field = document.activeElement;
+  if (field && (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA') && field.selectionStart !== field.selectionEnd) return;
+
+  // Verses picked by number (see handleVerseNumberClick) or a drag over text,
+  // whichever came last: a leftover text selection doesn't beat a later verse
+  // click, nor a selected verse text dragged over since, e.g. in the sidebar.
+  var sel = window.getSelection();
+  var hasText = !!sel && sel.rangeCount > 0 && !sel.isCollapsed;
   var selPane = panes[state.focusedPaneIndex];
-  if (selPane && selPane.selectedVerses && Object.keys(selPane.selectedVerses).length){
+  if (selPane && selPane.selectedVerses && Object.keys(selPane.selectedVerses).length &&
+      !(hasText && lastTextSelectionSeq > (selPane.verseSelectionSeq || 0))){
     var selText = buildVerseSelectionCopyText(selPane);
     if (selText != null){
       e.clipboardData.setData('text/plain', selText);
@@ -12149,15 +12192,14 @@ document.addEventListener('copy', function(e){
     }
   }
 
-  var sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return; // nothing selected — default behavior
+  if (!hasText) return; // nothing selected — default behavior
 
   var range = sel.getRangeAt(0);
   var pane = null;
   for (var i = 0; i < panes.length; i++){
     if (panes[i].el.contains(range.commonAncestorContainer)){ pane = panes[i]; break; }
   }
-  if (!pane) return; // selection isn't inside a bible-text pane (e.g. tab strip, popover) — default behavior
+  if (!pane) return; // selection isn't inside a bible-text pane (e.g. sidebar, tab strip, popover) — default behavior
 
   var container = document.createElement('div');
   container.appendChild(range.cloneContents());
@@ -13125,7 +13167,7 @@ var settingsUpdateUrlInput = document.getElementById('settingsUpdateUrlInput');
 var settingsUpdateHint = document.getElementById('settingsUpdateHint');
 var settingsUpdateStatus = document.getElementById('settingsUpdateStatus');
 var UPDATE_HINTS = {
-  github: 'River checks its GitHub Releases when it starts and downloads new versions in the background. Updates apply the next time you restart.',
+  github: 'River checks its GitHub Releases when it starts and downloads new versions in the background. They install when you close River, so the next start is the new version.',
   custom: 'Paste a GitHub repository address (https://github.com/owner/repo) or the web folder that holds latest-linux.yml and the AppImage.',
   off: 'River will not look for updates on its own. You can still use Check Now or Help ▸ Check for Updates.'
 };
@@ -13144,7 +13186,7 @@ function showUpdateStatus(st){
   if (!st) t = '';
   else if (st.state === 'checking') t = 'Checking…';
   else if (st.state === 'downloading') t = 'Downloading ' + (st.version || '') + (typeof st.percent === 'number' ? ' (' + st.percent + '%)' : '') + '…';
-  else if (st.state === 'downloaded') t = 'Version ' + st.version + ' is ready — restart to install.';
+  else if (st.state === 'downloaded') t = 'Version ' + st.version + ' is ready. It installs when you close River.';
   else if (st.state === 'current') t = 'You have the latest version.';
   else if (st.state === 'error') t = st.message || 'Could not check for updates.';
   else if (st.state === 'unsupported') t = 'Updates are not available in this build.';
@@ -13167,7 +13209,10 @@ if (window.electronAPI && window.electronAPI.checkForUpdates){
     state.updateUrl = settingsUpdateUrlInput.value.trim();
     window.electronAPI.checkForUpdates({ mode: state.updateMode, url: state.updateUrl }).then(showUpdateStatus);
   });
-  window.electronAPI.onUpdateStatus(showUpdateStatus);
+  window.electronAPI.onUpdateStatus(function(st){
+    showUpdateStatus(st);
+    if (st && st.notify && settingsUpdateStatus.textContent) showToast(settingsUpdateStatus.textContent); // answer to Help ▸ Check for Updates
+  });
   window.electronAPI.getUpdateStatus().then(showUpdateStatus);
 }
 syncUpdateSettings();

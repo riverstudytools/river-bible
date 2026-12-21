@@ -61,8 +61,8 @@ FULL_NAME_LOOKUP.update({
     # spellings ("Isaie", "Jeremie", "Malachie") observed in the same
     # cross-reference dataset. 3/4 Kings follow the Vulgate's four-book
     # Samuel+Kings scheme (1-2 Kings = Protestant 1-2 Samuel, 3-4 Kings =
-    # Protestant 1-2 Kings) — this dataset uses '1-samuel'/'2-samuel' for
-    # the first pair directly, so only 3/4 need the alias here.
+    # Protestant 1-2 Kings) — '1 kings' alone can't be told
+    # apart from the modern book, so build_xrefs.py settles that pair itself.
     '3 kings': '1 Kings',
     '4 kings': '2 Kings',
     '1 paralipomenon': '1 Chronicles',

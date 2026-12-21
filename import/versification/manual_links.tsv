@@ -9,4 +9,18 @@
 # The Joel rows that used to live here (MT 2:28-3:21 -> LXX 3:1-4:21) are now
 # produced by align_versification.py for Brenton/HFB, and correctly NOT for
 # Swete, which keeps Joel in three chapters.
+# Psalms: verses align_versification.py found no Brenton/HFB equivalent for, or
+# gave to the verse before or after (checked against both texts).
 book	from_tradition	from_chapter	from_verse	to_tradition	to_ref
+psalms	MT	16	1	LXX	15:1
+psalms	MT	16	2	LXX	15:2
+psalms	MT	19	12	LXX	18:13
+psalms	MT	19	13	LXX	18:14
+psalms	MT	73	7	LXX	72:7
+psalms	MT	73	8	LXX	72:8
+psalms	MT	77	1	LXX	76:1-2
+psalms	MT	95	1	LXX	94:1
+psalms	MT	100	1	LXX	99:1
+psalms	MT	119	120	LXX	118:120
+psalms	MT	119	121	LXX	118:121
+psalms	MT	139	1	LXX	138:1

@@ -237,16 +237,17 @@ app.get('/api/versification/:bookKey', (req, res) => {
   }
 });
 
-// GET /api/xrefs/:translationId/:bookKey/:chapter/:fromVerse/:toVerse
-// Outbound + inbound cross-references touching verse range [fromVerse,
-// toVerse] of one book/chapter — pass fromVerse === toVerse for a single
-// verse. Readable text comes back in :translationId where available.
-app.get('/api/xrefs/:translationId/:bookKey/:chapter/:fromVerse/:toVerse', (req, res) => {
+// GET /api/xrefs/:translationId/:passages
+// Cross-references touching the open verses, each place once. :passages is a
+// comma-separated list of book.chapter.fromVerse.toVerse (book = lowercase
+// name). Readable text comes back in :translationId where available.
+app.get('/api/xrefs/:translationId/:passages', (req, res) => {
   try {
-    const { outbound, inbound } = queries.getCrossReferences(
-      req.params.translationId, req.params.bookKey, req.params.chapter, req.params.fromVerse, req.params.toVerse
-    );
-    res.json({ ok: true, outbound, inbound });
+    const passages = req.params.passages.split(',').slice(0, 200).map((p) => {
+      const [bookKey, chapter, fromVerse, toVerse] = p.split('.');
+      return { bookKey, chapter, fromVerse, toVerse };
+    });
+    res.json({ ok: true, ...queries.getCrossReferences(req.params.translationId, passages) });
   } catch (err) {
     sendError(res, err);
   }

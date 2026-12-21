@@ -99,6 +99,24 @@ import build_db as db_builder
 
 VALID_VERSIFICATIONS = ("MT", "LXX", "VUL", "SWETE")
 
+# Sources whose numbering is known, whatever --versification says: one file can
+# hold several (cross_references.csv has openbible and Douay-Rheims rows).
+SOURCE_VERSIFICATION = {"douay-rheims": "VUL"}
+
+# cross_references.csv names every book by its Douay slug, where 1-kings is
+# 1 Samuel and 1-esdras is Ezra, for the openbible rows too. Its
+# source_reference/target_reference columns carry the modern name
+# ("1 Samuel (1 Kings) 17"), which settles which book is meant.
+DOUAY_SLUG_NAMES = {
+    "1-kings": "1 Samuel", "2-kings": "2 Samuel", "1-esdras": "Ezra", "2-esdras": "Nehemiah",
+}
+
+
+def book_slug(slug, reference):
+    slug = slug.strip()
+    name = DOUAY_SLUG_NAMES.get(slug.lower())
+    return name if name and (reference or "").strip().startswith(name + " ") else slug
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cross_references (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -204,13 +222,13 @@ def parse_xrefs_file(file_path, default_source):
                 to_verse_end = (row.get('to_verse_end') or '').strip()
                 votes = (row.get('votes') or '').strip()
                 rows.append({
-                    'from_book_slug': row['from_book'].strip(),
+                    'from_book_slug': book_slug(row['from_book'], row.get('source_reference')),
                     'from_chapter': int(row['from_chapter']),
                     # Blank verse = a "loose", chapter-level reference (see
                     # module docstring) rather than bad data — stored as 0
                     # rather than skipped.
                     'from_verse': int(from_verse_str) if from_verse_str else 0,
-                    'to_book_slug': row['to_book'].strip(),
+                    'to_book_slug': book_slug(row['to_book'], row.get('target_reference')),
                     'to_chapter': int(row['to_chapter']),
                     'to_verse': int(to_verse_str) if to_verse_str else 0,
                     'to_verse_end': int(to_verse_end) if to_verse_end else None,
@@ -303,7 +321,7 @@ def import_xrefs(con, rows, versification):
         con.execute(stmt, (
             from_book, r['from_chapter'], r['from_verse'],
             to_book, r['to_chapter'], r['to_verse'], r['to_verse_end'],
-            r['source'], versification, r['votes']
+            r['source'], SOURCE_VERSIFICATION.get(r['source'], versification), r['votes']
         ))
         inserted += 1
 
@@ -328,7 +346,7 @@ def main():
                           'Getting this wrong mis-links Psalms, Daniel 3 and Esther silently. (default: MT)')
     ap.add_argument('--db', default='bible.sqlite', help='SQLite DB path')
     ap.add_argument('--replace', action='store_true',
-                     help='Delete existing rows tagged with --source before importing, instead of upserting in place')
+                     help='Delete existing rows of every source in the input file before importing, instead of upserting in place')
     args = ap.parse_args()
 
     con = sqlite3.connect(args.db, timeout=20.0)
@@ -339,13 +357,14 @@ def main():
             db_builder.ensure_schema(con)  # books must already exist so slugs can be validated against them
             ensure_xrefs_schema(con)
 
-            if args.replace:
-                deleted = con.execute('DELETE FROM cross_references WHERE source = ?', (args.source,)).rowcount
-                print(f'Cleared {deleted} existing row(s) tagged "{args.source}".')
-
             rows = parse_xrefs_file(args.input, args.source)
             if not rows:
                 sys.exit("Error: no rows could be parsed from input file.")
+
+            if args.replace:
+                for source in sorted({r['source'] for r in rows}):
+                    deleted = con.execute('DELETE FROM cross_references WHERE source = ?', (source,)).rowcount
+                    print(f'Cleared {deleted} existing row(s) tagged "{source}".')
 
             count = import_xrefs(con, rows, args.versification)
 
@@ -367,8 +386,8 @@ if __name__ == '__main__':
 
 # ----------------------------------------------------------------------
 # Already wired into the app end-to-end: db-queries.js (xrefsReady,
-# getCrossReferences), server.js (GET /api/xrefs/:translationId/:bookKey/
-# :chapter/:verse), preload.js + main.js (matching IPC channel),
+# getCrossReferences), server.js (GET /api/xrefs/:translationId/:passages),
+# preload.js + main.js (matching IPC channel),
 # db-client.js (electronAPI/fetch dispatch), and index.html (the reading
 # pane's Xrefs sidebar tab).
 #
@@ -380,13 +399,6 @@ if __name__ == '__main__':
 # *target* rows (to_verse = 0) do render already, as a Chapter-only link
 # with no specific verse text.
 #
-# Known gap 2: cross-source duplicate suppression. With both an openbible
-# (MT) and a Douay (VUL) set loaded, the same conceptual link will appear
-# twice under different numbers wherever the traditions disagree. The
-# UNIQUE constraint can't catch that — it compares raw numbers, and the
-# raw numbers legitimately differ. Deduping means converting both to the
-# pivot first, which is a read-time job (db-queries.js) rather than an
-# import-time one: once getCrossReferences converts everything into the
-# pane's numbering anyway, dedupe on the converted (book, chapter, verse)
-# tuple just before grouping, keeping the higher-voted row.
+# The same place reached from several rows (or sources) is merged when it is
+# read: see mergeReferences in db-queries.js.
 # ----------------------------------------------------------------------

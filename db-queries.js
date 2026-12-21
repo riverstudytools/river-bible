@@ -218,6 +218,82 @@ function convertChapter(idx, chapter, from, to) {
   return chapter; // nothing usable — assume the chapter number is shared
 }
 
+// Converts a stretch of verses inside one chapter, verse by verse (where the
+// order differs, a verse between the ends can land outside them). Returns
+// { chapter, verse, verseEnd, approximate }, verseEnd null for one verse, or
+// null when nothing in the stretch has an equivalent. What lands in another
+// chapter than the first convertible verse is left out and flagged.
+function convertSpan(idx, chapter, verse, verseEnd, from, to) {
+  const end = verseEnd && verseEnd > verse ? verseEnd : verse;
+  if (from === to) return { chapter, verse, verseEnd: end > verse ? end : null, approximate: false };
+  let out = null, approximate = false;
+  for (let v = verse; v <= end; v++) {
+    const c = convertVerse(idx, chapter, v, from, to);
+    if (!c || (out && c.chapter !== out.chapter)) { approximate = true; continue; }
+    if (c.approximate) approximate = true;
+    const last = c.verseEnd || c.verse;
+    if (!out) out = { chapter: c.chapter, lo: c.verse, hi: last };
+    else { out.lo = Math.min(out.lo, c.verse); out.hi = Math.max(out.hi, last); }
+  }
+  if (!out) return null;
+  return { chapter: out.chapter, verse: out.lo, verseEnd: out.hi > out.lo ? out.hi : null, approximate };
+}
+
+// One entry per place: references to overlapping verses of one chapter become
+// a single reference covering all of them (a verse inside a span disappears
+// into the span), which keeps every open-passage verse it is tied to in
+// `from`. Whole-chapter references (verse 0) and ones with no equivalent verse
+// are only merged with their own kind. Rows: { book, chapter, verse, verseEnd,
+// votes, approximate, noEquivalent, versification, raw: {chapter, verse,
+// verseEnd}, from: [...] }. Returns them best-voted first.
+function mergeReferences(rows) {
+  const groups = new Map();
+  rows.forEach((r) => {
+    const key = r.noEquivalent
+      ? ['none', r.versification, r.book, r.raw.chapter].join('|')
+      : [r.verse ? 'verse' : 'chapter', r.book, r.chapter].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  });
+  const merged = [];
+  groups.forEach((list) => {
+    list.sort((a, b) => a.verse - b.verse);
+    let cur = null;
+    list.forEach((r) => {
+      const end = r.verseEnd || r.verse;
+      if (!cur || r.verse > cur.end) merged.push(cur = { first: r, end, rows: [] });
+      cur.end = Math.max(cur.end, end);
+      cur.rows.push(r);
+    });
+  });
+  return merged.map(({ first, end, rows: list }) => {
+    const top = list.reduce((a, b) => (b.votes > a.votes ? b : a));
+    // The source's own numbering, over every row that shares the top row's.
+    const raws = list.filter(r => r.versification === top.versification && r.raw.chapter === top.raw.chapter).map(r => r.raw);
+    const seen = new Set(), from = [];
+    list.forEach(r => r.from.forEach((f) => {
+      const k = [f.bookKey, f.chapter, f.start, f.end, f.direction].join('|');
+      if (!seen.has(k)) { seen.add(k); from.push(f); }
+    }));
+    return {
+      book: first.book,
+      chapter: first.chapter,
+      verse: first.verse,
+      verseEnd: end > first.verse ? end : null,
+      votes: top.votes,
+      approximate: list.some(r => r.approximate),
+      noEquivalent: !!first.noEquivalent,
+      versification: top.versification,
+      raw: {
+        chapter: top.raw.chapter,
+        verse: Math.min(...raws.map(x => x.verse)),
+        verseEnd: Math.max(...raws.map(x => x.verseEnd || x.verse)),
+      },
+      from,
+    };
+  }).sort((a, b) => b.votes - a.votes);
+}
+
 // Strong's numbers proper only ever look like G1234 / H1234, optionally
 // with a trailing disambiguation letter (e.g. H1234a). L and S extend the
 // same shape to synthetic IDs for languages Strong's never covered: L for
@@ -227,6 +303,8 @@ function convertChapter(idx, chapter, from, to) {
 // occurrences index — treats these exactly like a real Strong's number;
 // only the letter says which vocabulary/lexicon a given ID belongs to.
 const STRONG_RE = /^[GHLS]\d{1,6}[A-Za-z]?$/;
+
+const EMPTY_VERSIFICATION_INDEX = buildVersificationIndex([]);
 
 function createQueries(db) {
   const translationCols = db.prepare('PRAGMA table_info(translations)').all().map(c => c.name);
@@ -634,107 +712,34 @@ function createQueries(db) {
       'FROM versification_diffs WHERE book = ? ORDER BY std_chapter, std_verse'
     ) : null),
 
-    // Outbound: every cross-reference sourced from a verse within
-    // [fromVerse, toVerse] of one book/chapter IN ONE DATASET'S OWN
-    // NUMBERING, best-voted first. Powers both the Xrefs sidebar's
-    // single-verse filtered view (fromVerse === toVerse) and its
-    // whole-open-range aggregate view (the full span currently rendered
-    // in the pane — see paneOpenChapterRange in index.html).
-    //
-    // The `cr.versification = ?` filter is new: cross_references can now
-    // hold rows in more than one numbering tradition at once (an
-    // openbible/MT set alongside a Douay/VUL set), and every number in
-    // this query — the from_chapter/from_verse bounds included — has to
-    // be in the SAME tradition as the rows being matched, or the BETWEEN
-    // test is comparing numbers from two different numbering systems.
-    // getCrossReferences below calls this once per dataset present,
-    // with fromVerse/toVerse already converted into that dataset's own
-    // numbering (see convertVerse), and converts the results back
-    // afterward.
-    //
-    // `sourceVerse` (cr.from_verse — never a range in this schema, same
-    // as the inbound side's own from_verse) is the specific verse within
-    // [fromVerse, toVerse] this particular row actually comes from,
-    // distinct from the queried range itself: lets the client label each
-    // card with its own source verse in the whole-open-range case
-    // instead of just the whole queried span (see renderXrefCardHtml in
-    // index.html) — still in the dataset's own numbering here;
-    // getCrossReferences converts it to the pane's numbering before
-    // returning. `text` is the target's own verse text in the requested
-    // translation, concatenated across to_verse..to_verse_end in order
-    // for a range target (e.g. "1 Thessalonians 5:23-24") — NULL when
-    // verseTextReady is false, when to_verse is 0 (build_xrefs.py's
-    // sentinel for a "loose", chapter-level target with no specific
-    // verse — nothing sensible to concatenate), or when this specific
-    // translation doesn't carry that verse.
-    //
-    // This `text` is fetched at the RAW to_chapter/to_verse, still in
-    // the dataset's own numbering — fine only when the pane's
-    // translation shares that dataset's versification, since verse_text
-    // is keyed by each translation's own chapter/verse. getCrossReferences
-    // below re-fetches text itself, at the CONVERTED location, whenever
-    // dataset versification !== pane versification, and uses this
-    // column as-is otherwise (the common case: one dataset, no
-    // conversion needed) to save a round trip.
+    // Cross-references FROM verses [lo, hi] of one book/chapter ("outbound")
+    // and those whose target overlaps them ("inbound"), all in ONE DATASET'S
+    // OWN numbering (`cr.versification = ?`): getCrossReferences converts the
+    // open verses into each dataset's numbering, and the results back. A
+    // to_verse of 0 is build_xrefs.py's sentinel for a whole-chapter target,
+    // which touches every verse of that chapter. from_verse is never a range.
     crossReferencesOutbound: xrefsReady ? db.prepare(
-      'SELECT b.name AS book, cr.to_chapter AS chapter, cr.to_verse AS verse, ' +
-      '       cr.to_verse_end AS verseEnd, cr.from_verse AS sourceVerse, cr.votes AS votes, cr.source AS source' +
-      (verseTextReady ?
-        ', (SELECT CASE WHEN cr.to_verse = 0 THEN NULL ELSE (' +
-        '     SELECT group_concat(t.text, \' \') FROM (' +
-        '       SELECT vt.text AS text FROM verse_text vt ' +
-        '       WHERE vt.translation_id = ? AND vt.book_id = b.id AND vt.chapter = cr.to_chapter ' +
-        '         AND vt.verse BETWEEN cr.to_verse AND COALESCE(cr.to_verse_end, cr.to_verse) ' +
-        '       ORDER BY vt.verse' +
-        '     ) t' +
-        '   ) END) AS text'
-        : ', NULL AS text') + ' ' +
+      'SELECT cr.rowid AS id, b.name AS book, cr.to_chapter AS chapter, cr.to_verse AS verse, ' +
+      '       cr.to_verse_end AS verseEnd, cr.from_verse AS sourceVerse, cr.votes AS votes ' +
       'FROM cross_references cr ' +
       'JOIN books b ON lower(b.name) = cr.to_book ' +
       'WHERE cr.versification = ? AND cr.from_book = ? AND cr.from_chapter = ? AND cr.from_verse BETWEEN ? AND ? ' +
       'ORDER BY cr.votes DESC'
     ) : null,
-
-    // Inbound ("referenced by"): every cross-reference whose *target*
-    // overlaps [fromVerse, toVerse] of one book/chapter IN ONE DATASET'S
-    // OWN NUMBERING, best-voted first — the reverse direction from
-    // crossReferencesOutbound above, using idx_xrefs_to. Same new
-    // `cr.versification = ?` filter and the same reason: every number
-    // bound into this query has to already be in the dataset's own
-    // numbering (getCrossReferences converts fromVerse/toVerse before
-    // calling), or the overlap test below is comparing across two
-    // numbering systems.
-    //
-    // Unlike the outbound side, from_verse is never a range in this
-    // schema, so each row's own book/chapter/verse here is simply the
-    // citing verse's own location (dataset numbering; converted to the
-    // pane's numbering by getCrossReferences before it's returned) — but
-    // the row also carries targetVerseStart/targetVerseEnd (the range
-    // *within the queried chapter*, dataset numbering, that citing verse
-    // actually points at, COALESCE'd to a single value when it's not a
-    // range), which is what lets the client tell an exact single-verse
-    // match from a broader one that merely includes the requested verse
-    // (see getCrossReferences below and renderXrefsSidebar's
-    // buildXrefGroups in index.html). A stored to_verse of 0
-    // (chapter-level target — see build_xrefs.py) always overlaps every
-    // verse of the chapter it targets, so it's included unconditionally
-    // rather than via the BETWEEN test.
     crossReferencesInbound: xrefsReady ? db.prepare(
-      'SELECT b.name AS book, cr.from_chapter AS chapter, cr.from_verse AS verse, ' +
-      '       cr.votes AS votes, cr.source AS source, ' +
-      '       cr.to_verse AS targetVerseStart, COALESCE(cr.to_verse_end, cr.to_verse) AS targetVerseEnd' +
-      (verseTextReady ?
-        ', (SELECT CASE WHEN cr.from_verse = 0 THEN NULL ELSE (' +
-        '     SELECT vt.text FROM verse_text vt ' +
-        '     WHERE vt.translation_id = ? AND vt.book_id = b.id AND vt.chapter = cr.from_chapter AND vt.verse = cr.from_verse' +
-        '   ) END) AS text'
-        : ', NULL AS text') + ' ' +
+      'SELECT cr.rowid AS id, b.name AS book, cr.from_chapter AS chapter, cr.from_verse AS verse, ' +
+      '       cr.votes AS votes, ' +
+      '       cr.to_verse AS targetVerseStart, COALESCE(cr.to_verse_end, cr.to_verse) AS targetVerseEnd ' +
       'FROM cross_references cr ' +
       'JOIN books b ON lower(b.name) = cr.from_book ' +
       'WHERE cr.versification = ? AND cr.to_book = ? AND cr.to_chapter = ? ' +
       '  AND (cr.to_verse = 0 OR (cr.to_verse <= ? AND ? <= COALESCE(cr.to_verse_end, cr.to_verse))) ' +
       'ORDER BY cr.votes DESC'
     ) : null,
+    lastVerseOfChapter: db.prepare(
+      'SELECT max(v.verse) AS n FROM verses v JOIN books b ON b.id = v.book_id ' +
+      'WHERE v.translation_id = ? AND lower(b.name) = ? AND v.chapter = ?'
+    ),
 
     // Every distinct versification tag actually present in
     // cross_references, read once at startup rather than per request —
@@ -768,21 +773,13 @@ function createQueries(db) {
       'SELECT versification FROM translations WHERE id = ?'
     ) : null,
 
-    // Re-fetches a single verse's text at an explicit (book, chapter,
-    // verse) — used by getCrossReferences to get the snippet AFTER
-    // converting a cross-reference's target into the pane's own
-    // numbering, for the (common, once two datasets are loaded) case
-    // where that differs from the numbering the row was originally
-    // queried in. crossReferencesOutbound/Inbound's own `text` column is
-    // only trustworthy when no conversion happened.
+    // The text of a cross-reference's verse or span, at its place in the
+    // pane's own numbering.
     verseTextAt: verseTextReady ? db.prepare(
       'SELECT vt.text AS text FROM verse_text vt JOIN books b ON b.id = vt.book_id ' +
       'WHERE vt.translation_id = ? AND lower(b.name) = ? AND vt.chapter = ? AND vt.verse = ?'
     ) : null,
 
-    // Same, for a converted range target (verse..verseEnd), concatenated
-    // in verse order — mirrors crossReferencesOutbound's own inline
-    // subquery, just parameterized for reuse after conversion.
     verseTextRange: verseTextReady ? db.prepare(
       'SELECT group_concat(text, \' \') AS text FROM (' +
       '  SELECT vt.text AS text FROM verse_text vt JOIN books b ON b.id = vt.book_id ' +
@@ -865,13 +862,37 @@ function createQueries(db) {
     return parseVersificationTag(row && row.versification).ot;
   }
 
-  // Re-fetches verse text at an explicit location, used once a
-  // cross-reference's target has been converted into the pane's own
-  // numbering and therefore no longer matches whatever the original
-  // outbound/inbound query's own inline text subquery fetched.
+  // The numbering of one book of a translation: its tag's, except where the
+  // Psalter plainly isn't numbered that way. The Douay-Rheims text River has
+  // is tagged VUL but keeps the Hebrew chapters (Psalm 23 is the shepherd
+  // psalm), which shows in Psalm 9: it runs to 38-39 verses in the Greek and
+  // Latin, where it takes in the Hebrew 10, and stops at 20-21 otherwise.
+  const psalmsNumbering = new Map();
+  function bookVersification(tid, bookKey) {
+    const tag = translationVersification(tid);
+    if (bookKey !== 'psalms' || tag === PIVOT_VERSIFICATION) return tag;
+    if (!psalmsNumbering.has(tid)) {
+      const last = stmts.lastVerseOfChapter.get(tid, 'psalms', 9).n;
+      psalmsNumbering.set(tid, last && last <= 21 ? PIVOT_VERSIFICATION : tag);
+    }
+    return psalmsNumbering.get(tid);
+  }
+
+  // A translation whose only Esther/Daniel is the Greek one (Brenton, HFB)
+  // presents it as Esther/Daniel — see getPassage and index.html's
+  // GREEK_VARIANTS_OF. Returns the key its text is stored under.
+  function storedBookKey(tid, bookKey) {
+    const alt = GREEK_STAND_IN[bookKey];
+    if (!alt || !verseTextReady) return bookKey;
+    const book = stmts.bookByName.get(bookKey);
+    if (book && stmts.translationHasBook.get(tid, book.id)) return bookKey;
+    const altBook = stmts.bookByName.get(alt);
+    return altBook && stmts.translationHasBook.get(tid, altBook.id) ? alt : bookKey;
+  }
+
   function fetchVerseText(tid, bookName, chapter, verseStart, verseEnd) {
     if (!verseTextReady || tid == null) return null;
-    const bk = String(bookName).toLowerCase();
+    const bk = storedBookKey(tid, String(bookName).toLowerCase());
     if (verseStart === verseEnd) {
       const row = stmts.verseTextAt.get(tid, bk, chapter, verseStart);
       return row ? row.text : null;
@@ -880,123 +901,15 @@ function createQueries(db) {
     return row && row.text ? row.text : null;
   }
 
-  // Converts one outbound cross-reference row (queried in dataset `ds`'s
-  // own numbering) into the pane's `display` numbering, in place, and
-  // returns it. `approxRange` is passed down from the caller's endpoint
-  // conversion (getCrossReferences) — if the *query range itself* only
-  // approximately maps into this dataset, every row it turned up
-  // inherits that uncertainty regardless of how cleanly its own target
-  // converts back.
-  //
-  // A target with NO equivalent in the pane's tradition (the common case
-  // for a Douay cross-reference into Esther's additions, viewed from an
-  // MT pane) is marked `noEquivalent` rather than dropped — the caller
-  // (index.html's renderXrefCardHtml) renders that as "no equivalent
-  // verse in this text" with its Verse/Context buttons suppressed,
-  // rather than silently losing the card or, worse, opening the wrong
-  // passage.
-  function convertOutboundRow(r, ds, display, idx, tid, approxRange) {
-    const rawChapter = r.chapter, rawVerse = r.verse, rawVerseEnd = r.verseEnd;
-    const isChapterLevel = !rawVerse;
-
-    let converted;
-    if (isChapterLevel) {
-      converted = { chapter: convertChapter(idx, rawChapter, ds, display), verse: 0, approximate: approxRange };
-    } else {
-      const c = convertVerse(idx, rawChapter, rawVerse, ds, display);
-      converted = c ? { chapter: c.chapter, verse: c.verse, approximate: approxRange || c.approximate } : null;
+  // One numbering index per book, built once: versification_links comes from
+  // the offline import pipeline and doesn't change while the app runs.
+  const versificationIndexes = new Map();
+  function versificationIndexFor(bookKey) {
+    if (!versificationReady) return EMPTY_VERSIFICATION_INDEX;
+    if (!versificationIndexes.has(bookKey)) {
+      versificationIndexes.set(bookKey, buildVersificationIndex(stmts.versificationLinks.all(bookKey)));
     }
-
-    const sourceLabel = ds !== display
-      ? rawChapter + ':' + (rawVerse || '') + (rawVerseEnd && rawVerseEnd !== rawVerse ? '\u2013' + rawVerseEnd : '')
-      : null;
-
-    if (!converted) {
-      return { ...r, noEquivalent: true, text: null, approximate: approxRange, sourceLabel };
-    }
-
-    let verseEnd = null;
-    if (!isChapterLevel && rawVerseEnd && rawVerseEnd !== rawVerse) {
-      const endConv = convertVerse(idx, rawChapter, rawVerseEnd, ds, display);
-      if (endConv && endConv.chapter === converted.chapter) {
-        verseEnd = endConv.verse;
-      } else {
-        // The range's far end doesn't convert cleanly onto the same
-        // converted chapter as its start (a range straddling a
-        // psalm/Daniel-3-style insertion) — degrade to a single-verse
-        // reference rather than show a nonsensical span, and flag it.
-        converted.approximate = true;
-      }
-    }
-
-    let sourceVerse = null;
-    if (r.sourceVerse) {
-      const svConv = convertVerse(idx, rawChapter, r.sourceVerse, ds, display);
-      sourceVerse = svConv ? svConv.verse : r.sourceVerse; // best-effort fallback rather than dropping the label
-    }
-
-    const text = ds === display
-      ? r.text
-      : (isChapterLevel ? null : fetchVerseText(tid, r.book, converted.chapter, converted.verse, verseEnd || converted.verse));
-
-    return {
-      ...r,
-      chapter: converted.chapter,
-      verse: converted.verse,
-      verseEnd,
-      sourceVerse,
-      approximate: converted.approximate,
-      sourceLabel,
-      noEquivalent: false,
-      text
-    };
-  }
-
-  // Mirror of convertOutboundRow for the inbound ("referenced by") side.
-  // Here `chapter`/`verse` are the CITING location (also converted), and
-  // targetVerseStart/targetVerseEnd are converted separately since they
-  // describe a position within the queried chapter — dsChapter — not
-  // within the citing verse's own chapter.
-  function convertInboundRow(r, ds, display, idx, tid, approxRange, dsChapter) {
-    const rawChapter = r.chapter, rawVerse = r.verse;
-    const isChapterLevel = !rawVerse;
-
-    let converted;
-    if (isChapterLevel) {
-      converted = { chapter: convertChapter(idx, rawChapter, ds, display), verse: 0, approximate: approxRange };
-    } else {
-      const c = convertVerse(idx, rawChapter, rawVerse, ds, display);
-      converted = c ? { chapter: c.chapter, verse: c.verse, approximate: approxRange || c.approximate } : null;
-    }
-
-    const sourceLabel = ds !== display ? rawChapter + ':' + (rawVerse || '') : null;
-
-    if (!converted) {
-      return { ...r, noEquivalent: true, text: null, approximate: approxRange, sourceLabel };
-    }
-
-    const startConv = convertVerse(idx, dsChapter, r.targetVerseStart, ds, display);
-    const endConv = r.targetVerseEnd === r.targetVerseStart
-      ? startConv
-      : convertVerse(idx, dsChapter, r.targetVerseEnd, ds, display);
-    const targetVerseStart = startConv ? startConv.verse : r.targetVerseStart;
-    const targetVerseEnd = endConv ? endConv.verse : r.targetVerseEnd;
-
-    const text = ds === display
-      ? r.text
-      : (isChapterLevel ? null : fetchVerseText(tid, r.book, converted.chapter, converted.verse, converted.verse));
-
-    return {
-      ...r,
-      chapter: converted.chapter,
-      verse: converted.verse,
-      targetVerseStart,
-      targetVerseEnd,
-      approximate: converted.approximate,
-      sourceLabel,
-      noEquivalent: false,
-      text
-    };
+    return versificationIndexes.get(bookKey);
   }
 
   // Trims whitespace only \u2014 the original-language text itself (accents,
@@ -1289,37 +1202,6 @@ function createQueries(db) {
       return stmts.versificationLinks.all(String(bookKey));
     },
 
-    // Cross-references touching a verse range [fromVerse, toVerse] of one
-    // book/chapter, IN THE PANE'S OWN NUMBERING (translationId's
-    // versification) — pass fromVerse === toVerse for a single verse
-    // (the Xrefs sidebar's filtered view), or a wider span for its
-    // whole-open-range aggregate view. Returns { outbound, inbound },
-    // both already converted into that numbering and re-sorted by votes
-    // across datasets — see crossReferencesOutbound/crossReferencesInbound
-    // above for what each side means and carries, and
-    // convertOutboundRow/convertInboundRow for the conversion itself.
-    //
-    // WHY THIS QUERIES ONCE PER DATASET: cross_references can hold rows
-    // in more than one numbering tradition at once (build_xrefs.py's
-    // --versification), and unlike a translation, a single query can't
-    // "be" more than one versification. So for each distinct
-    // cross_references.versification present (xrefVersificationsCache,
-    // computed once at startup), the queried range is converted into
-    // that dataset's own numbering first, the dataset is queried in its
-    // own numbering, and every result is converted back before being
-    // added to the combined list. A dataset that shares the pane's own
-    // versification round-trips through identity conversion and costs
-    // nothing extra beyond the query itself.
-    //
-    // KNOWN LIMITATION: only the queried range's two ENDPOINTS are
-    // converted (see approxRange below) — not every verse in between —
-    // so a wide open-range query (a whole chapter) that straddles a
-    // scrambled region (Daniel 3's insertion, a Sirach transposition)
-    // queries a verse span in the dataset's numbering that may not
-    // precisely correspond verse-for-verse to the pane's own range
-    // throughout. Rows are marked `approximate` in that case, which the
-    // client already surfaces via the `.xref-altref.approximate` style
-    // used in compare mode.
     /* Plain verse text for parsed references (bible-refs.js parseReferenceList),
        for the embed script's popups. The references are in standard (English)
        numbering, as people cite them; for a translation whose Old Testament
@@ -1329,9 +1211,9 @@ function createQueries(db) {
       if (!verseTextReady) throw httpError('Verse text is not available', 503);
       const t = stmts.translationByCode.get(String(translationCode || ''));
       if (!t) throw httpError(`No translation with the code ${translationCode}`, 404);
-      const display = translationVersification(t.id);
       let left = maxVerses, truncated = false;
       const passages = refs.map((ref) => {
+        const display = bookVersification(t.id, ref.bookKey);
         let book = stmts.bookByName.get(ref.bookKey);
         if (!book) return { ref, verses: [], error: `${ref.book} is not in ${t.code}` };
         // A translation whose only Esther/Daniel is the Greek one (Brenton,
@@ -1410,64 +1292,103 @@ function createQueries(db) {
       };
     },
 
-    getCrossReferences(translationId, bookKey, chapter, fromVerse, toVerse) {
+    // Cross-references touching the open (or selected) verses. `passages` is
+    // [{ bookKey, chapter, fromVerse, toVerse }], each inside one chapter and
+    // in the translation's own numbering. Returns { references }, best-voted
+    // first, each place once (see mergeReferences), in that same numbering:
+    //   { book, chapter, verse, verseEnd, votes, text, approximate,
+    //     noEquivalent, sourceLabel, from }
+    // `from` lists the verses of the open passage it is tied to: { bookKey,
+    // chapter, start, end, direction }, direction 'out' (the open verse has
+    // the reference) or 'in' (the other passage refers here); start 0 is the
+    // whole chapter. verse 0 is a whole-chapter reference. `sourceLabel` is
+    // the reference as the source numbers it, when that numbering is another.
+    //
+    // cross_references holds rows in several numbering traditions, so every
+    // dataset is queried in its own numbering and converted back. The two
+    // sides of a reference are different books, and each is converted with ITS
+    // OWN book's numbering links: Matthew 6:6 -> Psalm 145:18 (MT) needs the
+    // Psalms table to become 144:18 in an LXX-numbered Old Testament.
+    getCrossReferences(translationId, passages) {
       if (!xrefsReady) throw httpError('Cross-reference data is not available', 503);
-      const ch = requireInt(chapter, 'chapter');
-      const fv = requireInt(fromVerse, 'fromVerse');
-      const tv = requireInt(toVerse, 'toVerse');
-      const bk = String(bookKey).toLowerCase();
       const tid = requireInt(translationId, 'translationId');
+      if (!Array.isArray(passages) || !passages.length) throw httpError('No passage given', 400);
+      const rows = [];
 
-      const display = translationVersification(tid);
-      const idx = buildVersificationIndex(versificationReady ? queries.getVersificationLinks(bk) : []);
+      passages.forEach((p) => {
+        const bk = String(p.bookKey).toLowerCase();
+        const ch = requireInt(p.chapter, 'chapter');
+        const fv = requireInt(p.fromVerse, 'fromVerse');
+        const tv = requireInt(p.toVerse, 'toVerse');
+        const idx = versificationIndexFor(bk);
+        const display = bookVersification(tid, bk);
 
-      const outbound = [];
-      const inbound = [];
+        xrefVersificationsCache.forEach((ds) => {
+          // The passage in the dataset's numbering, as runs of verses: one
+          // Psalm of the LXX can be two of the MT (9 = 9-10).
+          let runs = [];
+          if (ds === display) runs = [{ chapter: ch, lo: fv, hi: tv }];
+          else {
+            const last = stmts.lastVerseOfChapter.get(tid, storedBookKey(tid, bk), ch).n;
+            const hi = Math.min(tv, last || 200);
+            for (let v = fv; v <= hi; v++) {
+              const c = convertVerse(idx, ch, v, display, ds);
+              if (!c) continue;
+              const end = c.verseEnd || c.verse, run = runs[runs.length - 1];
+              if (run && run.chapter === c.chapter && c.verse >= run.lo && c.verse <= run.hi + 1) run.hi = Math.max(run.hi, end);
+              else runs.push({ chapter: c.chapter, lo: c.verse, hi: end });
+            }
+          }
 
-      xrefVersificationsCache.forEach((ds) => {
-        const fromConv = convertVerse(idx, ch, fv, display, ds);
-        const toConv = convertVerse(idx, ch, tv, display, ds);
-        // Either endpoint has no equivalent at all in this dataset's
-        // tradition (querying Esther's additions from an MT pane, say)
-        // — nothing in ds's own numbering to bound the query with, so
-        // this dataset contributes nothing for this particular range.
-        if (!fromConv || !toConv) return;
+          const seenOut = new Set(), seenIn = new Set();
+          const add = (r, from) => {
+            const otherKey = r.book.toLowerCase();
+            const other = versificationIndexFor(otherKey), shown = bookVersification(tid, otherKey);
+            const raw = { chapter: r.chapter, verse: r.verse, verseEnd: r.verseEnd > r.verse ? r.verseEnd : null };
+            const to = r.verse
+              ? convertSpan(other, r.chapter, r.verse, raw.verseEnd, ds, shown)
+              : { chapter: convertChapter(other, r.chapter, ds, shown), verse: 0, verseEnd: null, approximate: false };
+            rows.push({
+              book: r.book, votes: r.votes, versification: ds, raw,
+              ...(to || { chapter: raw.chapter, verse: raw.verse, verseEnd: raw.verseEnd, approximate: false }),
+              noEquivalent: !to,
+              from: [from],
+            });
+          };
 
-        const dsChapter = fromConv.chapter;
-        const sameChapter = fromConv.chapter === toConv.chapter;
-        const loVerse = Math.min(fromConv.verse, toConv.verse);
-        let hiVerse = sameChapter ? Math.max(fromConv.verse, toConv.verse) : loVerse;
-        // A queried verse that maps onto a short span in the dataset's own
-        // numbering (a Psalm superscription split — see parseVersificationRef)
-        // needs the WHOLE span queried, not just its first verse, or xrefs
-        // attached to the span's later verse(s) are silently missed.
-        if (sameChapter) {
-          if (fromConv.verseEnd != null) hiVerse = Math.max(hiVerse, fromConv.verseEnd);
-          if (toConv.verseEnd != null) hiVerse = Math.max(hiVerse, toConv.verseEnd);
-        }
-        // The query range approximates the pane's own range whenever
-        // either endpoint's conversion itself was approximate (crossed a
-        // range/scramble in the versification data) or the two endpoints
-        // landed in different converted chapters (see the KNOWN
-        // LIMITATION note above) — either way, every row this dataset
-        // turns up inherits that uncertainty.
-        const approxRange = !!(fromConv.approximate || toConv.approximate || !sameChapter);
-
-        const outRows = verseTextReady
-          ? stmts.crossReferencesOutbound.all(tid, ds, bk, dsChapter, loVerse, hiVerse)
-          : stmts.crossReferencesOutbound.all(ds, bk, dsChapter, loVerse, hiVerse);
-        const inRows = verseTextReady
-          ? stmts.crossReferencesInbound.all(tid, ds, bk, dsChapter, hiVerse, loVerse)
-          : stmts.crossReferencesInbound.all(ds, bk, dsChapter, hiVerse, loVerse);
-
-        outRows.forEach(r => outbound.push(convertOutboundRow(r, ds, display, idx, tid, approxRange)));
-        inRows.forEach(r => inbound.push(convertInboundRow(r, ds, display, idx, tid, approxRange, dsChapter)));
+          runs.forEach((run) => {
+            stmts.crossReferencesOutbound.all(ds, bk, run.chapter, run.lo, run.hi).forEach((r) => {
+              if (seenOut.has(r.id)) return;
+              seenOut.add(r.id);
+              const src = convertSpan(idx, run.chapter, r.sourceVerse, null, ds, display);
+              const ok = src && src.chapter === ch;
+              // Only the open part, where one verse of the source is several here.
+              const start = ok ? Math.max(src.verse, fv) : fv;
+              const end = ok ? Math.min(src.verseEnd || src.verse, tv) : tv;
+              add(r, { bookKey: bk, chapter: ch, start, end: Math.max(start, end), direction: 'out' });
+            });
+            stmts.crossReferencesInbound.all(ds, bk, run.chapter, run.hi, run.lo).forEach((r) => {
+              if (seenIn.has(r.id)) return;
+              seenIn.add(r.id);
+              const target = r.targetVerseStart
+                ? convertSpan(idx, run.chapter, r.targetVerseStart, r.targetVerseEnd, ds, display) : null;
+              const from = !r.targetVerseStart ? { chapter: ch, start: 0, end: 0 }
+                : target ? { chapter: target.chapter, start: target.verse, end: target.verseEnd || target.verse }
+                : { chapter: ch, start: fv, end: tv };
+              add(r, { bookKey: bk, ...from, direction: 'in' });
+            });
+          });
+        });
       });
 
-      outbound.sort((a, b) => b.votes - a.votes);
-      inbound.sort((a, b) => b.votes - a.votes);
-
-      return { outbound, inbound };
+      return {
+        references: mergeReferences(rows).map(({ raw, versification, ...r }) => ({
+          ...r,
+          sourceLabel: versification === bookVersification(tid, r.book.toLowerCase()) ? null
+            : raw.chapter + (raw.verse ? ':' + raw.verse + (raw.verseEnd > raw.verse ? '–' + raw.verseEnd : '') : ''),
+          text: r.verse && !r.noEquivalent ? fetchVerseText(tid, r.book, r.chapter, r.verse, r.verseEnd || r.verse) : null,
+        })),
+      };
     }
   };
 
@@ -1487,5 +1408,7 @@ module.exports = {
   parseVersificationRef,
   buildVersificationIndex,
   convertVerse,
-  convertChapter
+  convertSpan,
+  convertChapter,
+  mergeReferences
 };

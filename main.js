@@ -207,7 +207,7 @@ function registerIpcHandlers() {
   ipcMain.handle('db:getLexiconEntry', (event, strong) => queries.getLexiconEntry(strong));
   ipcMain.handle('db:getWordOccurrences', (event, strong, translationId) => queries.getWordOccurrences(strong, translationId));
   ipcMain.handle('db:getVersificationLinks', (event, bookKey) => queries.getVersificationLinks(bookKey));
-  ipcMain.handle('db:getCrossReferences', (event, translationId, bookKey, chapter, fromVerse, toVerse) => queries.getCrossReferences(translationId, bookKey, chapter, fromVerse, toVerse));
+  ipcMain.handle('db:getCrossReferences', (event, translationId, passages) => queries.getCrossReferences(translationId, passages));
   ipcMain.handle('db:searchLexicon', (event, query) => queries.searchLexicon(query));
   ipcMain.handle('module:list', moduleHandler((host) => host.list()));
   ipcMain.handle('module:getUi', moduleHandler((host, event, id) => ({ ...host.getUi(id), fonts: fontFaceCss(__dirname) })));   // River's fonts, inlined — see app-fonts.js
@@ -503,7 +503,7 @@ function buildMenuTemplate(win, settings) {
         },
         {
           label: 'Check for Updates\u2026',
-          click: () => updater.checkForUpdates(getUpdateConfig(), { manual: true })
+          click: () => updater.checkForUpdates(getUpdateConfig(), { manual: true, notify: true })
         },
         {
           label: 'River on GitHub',

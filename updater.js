@@ -13,8 +13,12 @@
 // Updating only applies to the AppImage build (electron-updater swaps the
 // running .AppImage file in place). Dev runs and other package formats just
 // report "unsupported" and never touch the network.
+//
+// Never a dialog: an update downloads in the background and installs when the
+// app closes, so the next start is the new version. What happened is shown in
+// Settings, and as a toast when the check came from the Help menu.
 
-const { app, dialog, BrowserWindow } = require('electron');
+const { app, BrowserWindow } = require('electron');
 
 const DEFAULT_OWNER = 'riverstudytools';
 const DEFAULT_REPO = 'river-bible';
@@ -23,17 +27,24 @@ const STARTUP_DELAY_MS = 8000;         // let the window finish loading first
 
 let autoUpdater = null;
 let checking = false;
-let manualCheck = false;
+let notifyResult = false; // the running check was asked for from the menu
 let status = { state: 'idle' };
 
 function isSupported() {
   return app.isPackaged && !!process.env.APPIMAGE;
 }
 
+const FINAL_STATES = new Set(['current', 'downloaded', 'error', 'unsupported']);
+
 function setStatus(next) {
-  status = next;
+  status = { ...next };
+  const message = { ...next };
+  if (notifyResult && (FINAL_STATES.has(next.state) || (next.state === 'downloading' && next.percent === 0))) {
+    message.notify = true;
+    if (FINAL_STATES.has(next.state)) notifyResult = false;
+  }
   for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send('updater:status', status);
+    if (!win.isDestroyed()) win.webContents.send('updater:status', message);
   }
 }
 
@@ -80,7 +91,7 @@ function getUpdater() {
     };
   }
   autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true; // "Later" still installs on the next quit
+  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
   autoUpdater.logger = console;
 
@@ -90,43 +101,30 @@ function getUpdater() {
   autoUpdater.on('update-not-available', () => {
     checking = false;
     setStatus({ state: 'current', version: app.getVersion() });
-    if (manualCheck) {
-      dialog.showMessageBox({ type: 'info', message: 'River Bible is up to date.', detail: `You have version ${app.getVersion()}.` });
-    }
-    manualCheck = false;
   });
   autoUpdater.on('update-downloaded', (info) => {
     checking = false;
     setStatus({ state: 'downloaded', version: info.version });
-    manualCheck = false;
-    dialog.showMessageBox({
-      type: 'info',
-      buttons: ['Restart Now', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-      message: `River Bible ${info.version} is ready to install.`,
-      detail: 'Restart to finish updating. If you choose Later, it installs the next time you quit.',
-    }).then(({ response }) => { if (response === 0) autoUpdater.quitAndInstall(); });
   });
   autoUpdater.on('error', (err) => {
     checking = false;
     const message = (err && err.message ? err.message : String(err)).split('\n')[0];
     setStatus({ state: 'error', message });
-    if (manualCheck) dialog.showMessageBox({ type: 'error', message: 'Could not check for updates.', detail: message });
-    manualCheck = false;
   });
   return autoUpdater;
 }
 
 // config = { mode: 'github' | 'custom' | 'off', url: string }
-// manual = true when the person asked (menu item / Settings button): results
-// are shown in dialogs, and a check runs even in "off" mode.
-async function checkForUpdates(config, { manual = false } = {}) {
+// manual = true when the person asked (menu item / Settings button): the check
+// runs even in "off" mode. notify = true also marks the outcome for a toast.
+async function checkForUpdates(config, { manual = false, notify = false } = {}) {
+  if (notify) notifyResult = true;
   if (!isSupported()) {
     setStatus({ state: 'unsupported' });
-    if (manual) dialog.showMessageBox({ type: 'info', message: 'Updates are only available in the AppImage version of River Bible.' });
     return status;
   }
+  // One is already waiting for the app to close; no need to fetch it again.
+  if (status.state === 'downloaded') { setStatus(status); return status; }
   if (checking) return status;
 
   const effective = manual && config && config.mode === 'off' ? { mode: 'github' } : config;
@@ -135,12 +133,10 @@ async function checkForUpdates(config, { manual = false } = {}) {
   const feed = resolveFeed(effective);
   if (!feed) {
     setStatus({ state: 'error', message: 'The custom release page is not a valid URL.' });
-    if (manual) dialog.showMessageBox({ type: 'error', message: 'Could not check for updates.', detail: 'The custom release page is not a valid URL.' });
     return status;
   }
 
   checking = true;
-  manualCheck = manual;
   try {
     const updater = getUpdater();
     updater.setFeedURL(feed);
@@ -150,8 +146,6 @@ async function checkForUpdates(config, { manual = false } = {}) {
     checking = false;
     const message = (err && err.message ? err.message : String(err)).split('\n')[0];
     setStatus({ state: 'error', message });
-    if (manual) dialog.showMessageBox({ type: 'error', message: 'Could not check for updates.', detail: message });
-    manualCheck = false;
   }
   return status;
 }

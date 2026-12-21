@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getLexiconEntry: (strong) => ipcRenderer.invoke('db:getLexiconEntry', strong),
   getWordOccurrences: (strong, translationId) => ipcRenderer.invoke('db:getWordOccurrences', strong, translationId),
   getVersificationLinks: (bookKey) => ipcRenderer.invoke('db:getVersificationLinks', bookKey),
-  getCrossReferences: (translationId, bookKey, chapter, fromVerse, toVerse) => ipcRenderer.invoke('db:getCrossReferences', translationId, bookKey, chapter, fromVerse, toVerse),
+  getCrossReferences: (translationId, passages) => ipcRenderer.invoke('db:getCrossReferences', translationId, passages),
   searchLexicon: (query) => ipcRenderer.invoke('db:searchLexicon', query),
   getWordOccurrencesByQuery: (query, translationId) => ipcRenderer.invoke('db:getWordOccurrencesByQuery', query, translationId),
 

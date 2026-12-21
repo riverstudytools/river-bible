@@ -1,0 +1,67 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { createQueries, convertSpan, mergeReferences, buildVersificationIndex } = require('../db-queries');
+
+const row = (verse, verseEnd, votes, start, extra) => ({
+  book: 'Luke', chapter: 11, verse, verseEnd, votes, approximate: false, versification: 'MT',
+  raw: { chapter: 11, verse, verseEnd },
+  from: [{ bookKey: 'matthew', chapter: 6, start, end: start, direction: 'out' }], ...extra,
+});
+
+test('a verse is shown once, inside the span that covers it, with every open verse it is tied to', () => {
+  const out = mergeReferences([row(2, null, 25, 6), row(1, 4, 10, 9), row(2, null, 3, 6), row(5, null, 7, 7)]);
+  assert.deepStrictEqual(out.map(r => [r.verse, r.verseEnd, r.votes, r.from.map(f => f.start)]),
+    [[1, 4, 25, [9, 6]], [5, null, 7, [7]]]);
+});
+
+test('partly overlapping spans join; a whole-chapter reference stays apart', () => {
+  const out = mergeReferences([row(1, 4, 5, 6), row(3, 8, 4, 6), row(0, null, 1, 6)]);
+  assert.deepStrictEqual(out.map(r => [r.verse, r.verseEnd]), [[1, 8], [0, null]]);
+});
+
+test('convertSpan covers a psalm title counted as its own verse', () => {
+  const idx = buildVersificationIndex([
+    { fromTradition: 'MT', fromChapter: 77, fromVerse: 1, toTradition: 'LXX', toRef: '76:1-2' },
+    { fromTradition: 'MT', fromChapter: 77, fromVerse: 2, toTradition: 'LXX', toRef: '76:3' },
+  ]);
+  assert.deepStrictEqual(convertSpan(idx, 77, 1, 2, 'MT', 'LXX'), { chapter: 76, verse: 1, verseEnd: 3, approximate: false });
+});
+
+const dbPath = path.join(__dirname, '..', 'bible.sqlite');
+test('references in the real database', { skip: !fs.existsSync(dbPath) && 'no bible.sqlite' }, () => {
+  const db = new (require('better-sqlite3'))(dbPath, { readonly: true });
+  const q = createQueries(db);
+  const id = code => db.prepare('SELECT id FROM translations WHERE code = ?').get(code).id;
+  const refs = (code, bookKey, chapter, fromVerse, toVerse = fromVerse) =>
+    q.getCrossReferences(id(code), [{ bookKey, chapter, fromVerse, toVerse }]).references;
+  const psalm = (list, label) => list.find(r => r.book === 'Psalms' && r.sourceLabel === label);
+
+  // Matthew's references into the HFB's Septuagint Psalms are renumbered with the Psalms' own table.
+  const hfb = refs('HFB', 'matthew', 6, 6);
+  assert.match(psalm(hfb, '145:18').text, /near to all that call upon him/);
+  assert.strictEqual(psalm(hfb, '145:18').chapter, 144);
+  assert.match(psalm(hfb, '34:15').text, /eyes of the Lord are over the righteous/);
+  // One LXX psalm that is two in English numbering is covered to its end (Psalm 10 = LXX 9:22-39).
+  assert.ok(refs('HFB', 'psalms', 9, 1, 39).some(r => r.from.some(f => f.start >= 22)));
+  // The Douay-Rheims' own references: Vulgate numbers, and "1 Kings" is 1 Samuel.
+  assert.ok(refs('MSB', 'acts', 13, 21).some(r => r.book === '1 Samuel' && r.chapter === 8));
+  assert.ok(refs('MSB', 'hebrews', 1, 8).some(r => r.book === 'Psalms' && r.chapter === 45 && r.verse <= 6));
+  // The Douay-Rheims text keeps Hebrew psalm chapters whatever its tag says.
+  assert.ok(refs('DRA', 'john', 10, 11).some(r => r.book === 'Psalms' && r.chapter === 23));
+
+  for (const code of ['MSB', 'HFB']) {
+    for (const [book, ch, last] of [['matthew', 6, 34], ['psalms', 118, 100], ['genesis', 1, 31], ['romans', 8, 39]]) {
+      const seen = new Set();
+      for (const r of refs(code, book, ch, 1, last)) {
+        if (!r.verse || r.noEquivalent) continue;
+        for (let v = r.verse; v <= (r.verseEnd || r.verse); v++) {
+          const k = `${r.book} ${r.chapter}:${v}`;
+          assert.ok(!seen.has(k), `${code} ${book} ${ch} lists ${k} twice`);
+          seen.add(k);
+        }
+      }
+    }
+  }
+});

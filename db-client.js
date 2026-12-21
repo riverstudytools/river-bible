@@ -192,25 +192,17 @@ export async function getVersificationLinks(bookKey) {
   return data.rows;
 }
 
-// Cross-references (see build_xrefs.py / cross_references) touching a
-// verse range [fromVerse, toVerse] of one book/chapter — pass fromVerse
-// === toVerse for a single verse. bookKey is the lowercase book name,
-// same convention as getBookWords/getVersificationLinks. Returns
-// { outbound, inbound } (see getCrossReferences in db-queries.js for
-// what each side carries — rows now arrive already converted into
-// translationId's own versification, with sourceLabel/approximate/
-// noEquivalent attached where a dataset's numbering differed from it).
-// text fields are null if verse_text isn't built, this translation
-// doesn't carry that verse, or the row has no equivalent verse at all in
-// this translation's tradition (noEquivalent: true).
-export async function getCrossReferences(translationId, bookKey, chapter, fromVerse, toVerse) {
+// Cross-references touching the open or selected verses: `passages` is
+// [{ bookKey, chapter, fromVerse, toVerse }], in the translation's own
+// numbering. Returns { references }, each place once and already in that
+// numbering — see getCrossReferences in db-queries.js for the fields.
+export async function getCrossReferences(translationId, passages) {
   if (window.electronAPI) {
-    return await window.electronAPI.getCrossReferences(translationId, bookKey, chapter, fromVerse, toVerse);
+    return await window.electronAPI.getCrossReferences(translationId, passages);
   }
-  const url = '/api/xrefs/' + encodeURIComponent(translationId) + '/' + encodeURIComponent(bookKey) +
-    '/' + encodeURIComponent(chapter) + '/' + encodeURIComponent(fromVerse) + '/' + encodeURIComponent(toVerse);
-  const data = await fetchJson(url);
-  return { outbound: data.outbound, inbound: data.inbound };
+  const list = passages.map(p => [p.bookKey, p.chapter, p.fromVerse, p.toVerse].join('.')).join(',');
+  const data = await fetchJson('/api/xrefs/' + encodeURIComponent(translationId) + '/' + encodeURIComponent(list));
+  return { references: data.references };
 }
 
 // Search the lexicon by Strong's number, dictionary lexeme, or literal original text.
