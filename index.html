@@ -4531,9 +4531,9 @@ function normalizeShareDomain(v){
   if (!v) return DEFAULT_SHARE_DOMAIN;
   return (scheme === 'http' ? 'http://' : '') + v;
 }
-// The origin Share links point at: the website's own origin, or — under Electron — the domain from Settings.
+// The origin Share links point at: the website's own origin, or — in the desktop and Android apps — the domain from Settings.
 function shareOrigin(){
-  if (!window.electronAPI) return location.origin;
+  if (!window.electronAPI && !window.riverAndroid) return location.origin;
   var d = normalizeShareDomain(state.shareDomain);
   return (/^http:\/\//i.test(d) ? '' : 'https://') + d;
 }
@@ -4541,7 +4541,7 @@ function shareOrigin(){
 // current path is a local file path, so only its query is kept and it hangs off the site root instead.
 function buildShareLink(payload){
   var rel = buildShareUrl(payload);
-  if (!window.electronAPI) return location.origin + rel;
+  if (!window.electronAPI && !window.riverAndroid) return location.origin + rel;
   var q = rel.indexOf('?');
   return shareOrigin() + '/' + (q === -1 ? '' : rel.slice(q));
 }
@@ -5782,15 +5782,19 @@ async function refreshModules(changedIds){
   if (!settingsOverlay.hidden) renderModulesSettings();
 }
 
+// Who installs and runs add-on modules on this device: the desktop app or the
+// Android app (android/www/android-client.js). null on the website.
+var moduleApi = window.electronAPI || window.riverAndroid || null;
+
 // Settings import / Restore Defaults can change disabledModules wholesale.
 function applyDisabledModulesChange(){
   if (!moduleRegistry.all) return;      // still starting up; the registry reads state.disabledModules itself
   var jobs = [];
-  if (window.electronAPI && window.electronAPI.setModuleEnabled){
+  if (moduleApi && moduleApi.setModuleEnabled){
     moduleRegistry.all.forEach(function(m){
       if (!m.id) return;
       var want = state.disabledModules.indexOf(m.id) < 0;
-      if (want !== (m.status !== 'disabled')) jobs.push(window.electronAPI.setModuleEnabled(m.id, want).catch(function(){}));
+      if (want !== (m.status !== 'disabled')) jobs.push(moduleApi.setModuleEnabled(m.id, want).catch(function(){}));
     });
   }
   Promise.all(jobs).then(function(){ refreshModules([]); });
@@ -12954,11 +12958,11 @@ settingsRelatedWordsGroup.addEventListener('click', function(e){
 });
 syncRelatedWordsSetting();
 
-// Settings ▸ Sharing ▸ Website Domain (Electron only — the section is never revealed on the website,
+// Settings ▸ Sharing ▸ Website Domain (desktop and Android only — the section is never revealed on the website,
 // and shareOrigin ignores the setting there).
 var settingsShareSection = document.getElementById('settingsShareSection');
 var settingsShareDomainInput = document.getElementById('settingsShareDomainInput');
-if (window.electronAPI) settingsShareSection.hidden = false;
+if (window.electronAPI || window.riverAndroid) settingsShareSection.hidden = false;
 function syncShareDomainSetting(){
   var d = normalizeShareDomain(state.shareDomain);
   settingsShareDomainInput.value = d === DEFAULT_SHARE_DOMAIN ? '' : d;
@@ -12973,8 +12977,8 @@ syncShareDomainSetting();
 // Settings ▸ Updates (Electron only; main.js reads updateMode/updateUrl back out of settings.json,
 // and the "Check Now" button hands it the live values so it works before the debounced save lands).
 // ---- Settings ▸ Modules ----
-// Lists every module River found, working or not. On the desktop it also
-// installs (from an https address or a .tar.gz file), updates, removes and
+// Lists every module River found, working or not. In the desktop and Android
+// apps it also installs (from an https address or a .tar.gz file), updates, removes and
 // switches modules on and off — module-host.js does the work in the main
 // process. On the website the list is read-only apart from hiding a pane.
 var settingsModulesList = document.getElementById('settingsModulesList');
@@ -12982,7 +12986,7 @@ var settingsModulesHint = document.getElementById('settingsModulesHint');
 var settingsModulesInstall = document.getElementById('settingsModulesInstall');
 var settingsModuleUrlInput = document.getElementById('settingsModuleUrlInput');
 var settingsModuleStatus = document.getElementById('settingsModuleStatus');
-var canManageModules = !!(window.electronAPI && window.electronAPI.installModuleFromUrl);
+var canManageModules = !!(moduleApi && moduleApi.installModuleFromUrl);
 var moduleCardNotes = {};          // id -> { text, error } shown on that module's card
 var moduleRemoveArmed = null;      // id whose Remove button is waiting for a second click
 var moduleBusy = false;
@@ -13006,12 +13010,21 @@ function renderModulesSettings(){
     ? 'Add-ons such as the Church Fathers. Each runs in a sandbox with no access to your files or the internet, and adds a tab to the sidebar.'
     : 'Add-ons this site offers, such as the Church Fathers. Switch one off to hide its sidebar tab on this device.';
   settingsModulesInstall.hidden = !canManageModules;
+  // Known modules offered with a button of their own until they're installed.
+  var offers = ((canManageModules && moduleApi.suggestedModules) || []).filter(function(o){
+    return !list.some(function(m){ return m.id === o.id; });
+  }).map(function(o){
+    return '<div class="module-card"><div class="module-card-head"><div class="module-card-title">' +
+      '<span class="module-card-name">' + escapeHtml(o.name) + '</span></div></div>' +
+      '<div class="module-card-desc">' + escapeHtml(o.description) + '</div>' +
+      '<div class="module-card-actions"><button type="button" class="btn flat" data-module-offer="' + escapeHtml(o.url) + '">Download and Install</button></div></div>';
+  }).join('');
   if (!list.length){
-    settingsModulesList.innerHTML = '<div class="modules-empty">' +
+    settingsModulesList.innerHTML = offers || '<div class="modules-empty">' +
       (canManageModules ? 'No modules installed yet.' : 'This site has no modules.') + '</div>';
     return;
   }
-  settingsModulesList.innerHTML = list.map(function(m){
+  settingsModulesList.innerHTML = offers + list.map(function(m){
     var hidden = m.id && state.disabledModules.indexOf(m.id) >= 0;
     var on = m.status !== 'disabled' && !hidden && m.status !== 'failed';
     var note = moduleCardNotes[m.id || m.name];
@@ -13070,7 +13083,7 @@ async function runModuleJob(label, job, onDone){
   if (moduleBusy) return;
   moduleBusy = true;
   setModuleStatus(label);
-  var off = window.electronAPI.onModuleProgress(function(p){ var t = describeInstallProgress(p); if (t) setModuleStatus(t); });
+  var off = moduleApi.onModuleProgress(function(p){ var t = describeInstallProgress(p); if (t) setModuleStatus(t); });
   try {
     var result = await job();
     if (result && result.canceled){ setModuleStatus(''); return; }
@@ -13096,29 +13109,34 @@ function installedMessage(r){
   return text;
 }
 
+function installModuleFromAddress(url){
+  runModuleJob('Checking…', function(){ return moduleApi.installModuleFromUrl(url); }, function(r){
+    settingsModuleUrlInput.value = '';
+    setModuleStatus(installedMessage(r));
+    delete moduleCardNotes[r.id];
+    return [r.id];
+  });
+}
+
 if (canManageModules){
   document.getElementById('settingsModuleUrlBtn').addEventListener('click', function(){
     var url = settingsModuleUrlInput.value.trim();
     if (!url){ settingsModuleUrlInput.focus(); return; }
-    runModuleJob('Checking…', function(){ return window.electronAPI.installModuleFromUrl(url); }, function(r){
-      settingsModuleUrlInput.value = '';
-      setModuleStatus(installedMessage(r));
-      delete moduleCardNotes[r.id];
-      return [r.id];
-    });
+    installModuleFromAddress(url);
   });
   settingsModuleUrlInput.addEventListener('keydown', function(e){
     if (e.key === 'Enter'){ e.preventDefault(); document.getElementById('settingsModuleUrlBtn').click(); }
   });
   document.getElementById('settingsModuleFileBtn').addEventListener('click', function(){
-    runModuleJob('', function(){ return window.electronAPI.installModuleFromFile(); }, function(r){
+    runModuleJob('', function(){ return moduleApi.installModuleFromFile(); }, function(r){
       setModuleStatus(installedMessage(r));
       delete moduleCardNotes[r.id];
       return [r.id];
     });
   });
+  document.getElementById('settingsModuleFolderBtn').hidden = !moduleApi.openModulesFolder;   // none on Android
   document.getElementById('settingsModuleFolderBtn').addEventListener('click', function(){
-    window.electronAPI.openModulesFolder().catch(function(err){ setModuleStatus(err.message, true); });
+    moduleApi.openModulesFolder().catch(function(err){ setModuleStatus(err.message, true); });
   });
 }
 
@@ -13129,8 +13147,8 @@ function toggleModuleFromSettings(id){
   state.disabledModules = state.disabledModules.filter(function(x){ return x !== id; });
   if (!nowOn) state.disabledModules.push(id);
   scheduleSaveSettings();
-  var job = (window.electronAPI && window.electronAPI.setModuleEnabled)
-    ? window.electronAPI.setModuleEnabled(id, nowOn) : Promise.resolve();
+  var job = (moduleApi && moduleApi.setModuleEnabled)
+    ? moduleApi.setModuleEnabled(id, nowOn) : Promise.resolve();
   job.catch(function(err){ moduleCardNotes[id] = { text: err.message, error: true }; })
      .then(function(){ return refreshModules(nowOn ? [id] : []); });
 }
@@ -13145,6 +13163,8 @@ settingsModulesList.addEventListener('click', function(e){
   }
   var toggle = e.target.closest('[data-module-toggle]');
   if (toggle){ toggleModuleFromSettings(toggle.getAttribute('data-module-toggle')); return; }
+  var offer = e.target.closest('[data-module-offer]');
+  if (offer){ installModuleFromAddress(offer.getAttribute('data-module-offer')); return; }
   var btn = e.target.closest('[data-module-action]');
   if (!btn || !canManageModules) return;
   var id = btn.closest('[data-module-id]').getAttribute('data-module-id');
@@ -13158,7 +13178,7 @@ settingsModulesList.addEventListener('click', function(e){
       return;
     }
     moduleRemoveArmed = null;
-    runModuleJob('Removing ' + (m.name || id) + '…', function(){ return window.electronAPI.removeModule(id); }, function(){
+    runModuleJob('Removing ' + (m.name || id) + '…', function(){ return moduleApi.removeModule(id); }, function(){
       setModuleStatus('Removed ' + (m.name || id) + '.');
       delete moduleCardNotes[id];
       state.disabledModules = state.disabledModules.filter(function(x){ return x !== id; });
@@ -13168,7 +13188,7 @@ settingsModulesList.addEventListener('click', function(e){
   } else if (action === 'check'){
     moduleCardNotes[id] = { text: 'Checking…' };
     renderModulesSettings();
-    window.electronAPI.checkModuleUpdate(id).then(function(r){
+    moduleApi.checkModuleUpdate(id).then(function(r){
       moduleCardNotes[id] = r.status === 'current' ? { text: 'You have the latest version.' }
         : r.status === 'available' ? { text: 'A new version is available.', updateAvailable: true }
         : { text: 'Can’t tell without downloading it again (' + (r.reason || 'no checksum published') + ').', updateAvailable: true };
@@ -13176,7 +13196,7 @@ settingsModulesList.addEventListener('click', function(e){
       moduleCardNotes[id] = { text: err.message, error: true };
     }).then(renderModulesSettings);
   } else if (action === 'update'){
-    runModuleJob('Checking…', function(){ return window.electronAPI.updateModule(id); }, function(r){
+    runModuleJob('Checking…', function(){ return moduleApi.updateModule(id); }, function(r){
       if (r.unchanged){ setModuleStatus((m.name || id) + ' is already up to date.'); moduleCardNotes[id] = { text: 'You have the latest version.' }; return []; }
       setModuleStatus(installedMessage(r));
       delete moduleCardNotes[id];

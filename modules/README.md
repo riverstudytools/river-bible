@@ -27,6 +27,8 @@ Each installed module's card has these controls:
 
 Built-in modules can be switched off but not removed.
 
+**Android.** The same as the desktop, except that there is no modules folder to open, and the Church Fathers are offered with a Download and Install button. Each module runs in a Web Worker instead of a process; the sandbox is the same.
+
 **Website.** The site's administrator copies the module folder into `modules/` (fathers-lookup's `build_river_module.sh --install …` does this) and restarts the server. Visitors can switch a module's tab off for themselves in Settings ▸ Modules. That only hides it for them.
 
 **Packages** are a `.tar.gz` of the module folder, plus a `.sha256` beside it. The archive may contain only ordinary files and folders: links, absolute paths and `..` are refused. A package published at a fixed address (for example a GitHub release's `…/releases/latest/download/<name>.tar.gz`, with a name that doesn't change between versions) lets Check for Update find new versions.

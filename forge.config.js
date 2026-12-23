@@ -18,6 +18,7 @@ module.exports = {
       /^\/bible\.sqlite(-shm|-wal)?$/,
       /^\/modules($|\/)/,      // a dev's installed modules never get baked into the app
       /^\/test($|\/)/,
+      /^\/android($|\/)/,     // the Android app, including its large build folder
       /^\/build-progress\.js$/,
       /^\/(logs|out|\.build-cache)($|\/)/,
     ],

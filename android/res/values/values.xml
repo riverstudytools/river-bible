@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">River Bible</string>
+    <!-- Shown for the moment before the page draws; matches index.html's dark window-bg. -->
+    <color name="window">#242424</color>
+    <color name="icon_background">#AEDB66</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:statusBarColor">@color/window</item>
+        <item name="android:navigationBarColor">@color/window</item>
+    </style>
+</resources>

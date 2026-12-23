@@ -5,6 +5,8 @@
 //   - Electron: window.electronAPI, talking to better-sqlite3 in the main
 //     process over IPC. Trusted local single-user context, so the main
 //     process is free to run whatever SQL it wants.
+//   - Android: window.riverAndroid, which runs this same db-queries.js in a
+//     worker over a read-only copy of the database inside the app (android/).
 //   - Website / anything else: HTTP fetch() against server.js's named
 //     endpoints.
 //
@@ -55,11 +57,15 @@ async function fetchJson(url, init) {
   return await getJson(res);
 }
 
+// Desktop (preload.js) and Android (android/www/android-client.js) both hand
+// the page an object with these same functions; the website has neither.
+const localApi = window.electronAPI || window.riverAndroid;
+
 // Every translation in bible.sqlite, plus whether full-text search is
 // available. Returns { translations, searchReady }.
 export async function listTranslations() {
-  if (window.electronAPI) {
-    return await window.electronAPI.listTranslations();
+  if (localApi) {
+    return await localApi.listTranslations();
   }
   const data = await fetchJson('/api/translations');
   return { translations: data.translations, searchReady: data.searchReady };
@@ -68,8 +74,8 @@ export async function listTranslations() {
 // Every word, for every verse, of one book in one translation.
 // bookKey is the lowercase book name. Returns an array of row objects.
 export async function getBookWords(translationId, bookKey) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getBookWords(translationId, bookKey);
+  if (localApi) {
+    return await localApi.getBookWords(translationId, bookKey);
   }
   const url = '/api/books/' + encodeURIComponent(translationId) + '/' + encodeURIComponent(bookKey);
   const data = await fetchJson(url);
@@ -83,15 +89,15 @@ export async function getBookWords(translationId, bookKey) {
 // the whole book) on a backend that can't slice by chapter — callers
 // should trust that range rather than the one they requested.
 export async function getChapterWords(translationId, bookKey, fromChapter, toChapter) {
-  if (window.electronAPI) {
-    if (window.electronAPI.getChapterWords) {
-      const rows = await window.electronAPI.getChapterWords(translationId, bookKey, fromChapter, toChapter);
+  if (localApi) {
+    if (localApi.getChapterWords) {
+      const rows = await localApi.getChapterWords(translationId, bookKey, fromChapter, toChapter);
       return { rows, fromChapter, toChapter };
     }
     // Desktop build without a chapter-level IPC handler: the database is
     // local, so fetching the whole book is fast, and every chapter of it
     // is then already in hand for the next navigation.
-    const rows = await window.electronAPI.getBookWords(translationId, bookKey);
+    const rows = await localApi.getBookWords(translationId, bookKey);
     return { rows, fromChapter: 1, toChapter: 9999 };
   }
   const url = '/api/books/' + encodeURIComponent(translationId) + '/' + encodeURIComponent(bookKey) +
@@ -103,8 +109,8 @@ export async function getChapterWords(translationId, bookKey, fromChapter, toCha
 // Every book (lowercase name) that has verses in a translation, in
 // canonical order. Returns an array of lowercase book names.
 export async function getAvailableBooks(translationId) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getAvailableBooks(translationId);
+  if (localApi) {
+    return await localApi.getAvailableBooks(translationId);
   }
   const url = '/api/books/' + encodeURIComponent(translationId);
   const data = await fetchJson(url);
@@ -119,8 +125,8 @@ export async function getAvailableBooks(translationId) {
 // bookKey is the lowercase book name, same convention as getBookWords.
 // Returns an array of { chapter, verse } objects.
 export async function getBookStructure(translationId, bookKey) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getBookStructure(translationId, bookKey);
+  if (localApi) {
+    return await localApi.getBookStructure(translationId, bookKey);
   }
   const url = '/api/books/' + encodeURIComponent(translationId) + '/' + encodeURIComponent(bookKey) + '/structure';
   const data = await fetchJson(url);
@@ -135,8 +141,8 @@ export async function getBookStructure(translationId, bookKey) {
 // index.html) — omit it, or pass an empty array, to search every book.
 // Returns an array of row objects.
 export async function search(matchQuery, translationId, bookFilters) {
-  if (window.electronAPI) {
-    return await window.electronAPI.search(matchQuery, translationId, bookFilters || []);
+  if (localApi) {
+    return await localApi.search(matchQuery, translationId, bookFilters || []);
   }
   const params = new URLSearchParams({ q: matchQuery, translationId: String(translationId) });
   if (bookFilters && bookFilters.length) {
@@ -153,8 +159,8 @@ export async function search(matchQuery, translationId, bookFilters) {
 // linked dictionary source's HTML entry (Thayer, BDB, Dodson, LSJ, etc.).
 // Returns { lemma, entries }.
 export async function getLexiconEntry(strong) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getLexiconEntry(strong);
+  if (localApi) {
+    return await localApi.getLexiconEntry(strong);
   }
   const data = await fetchJson('/api/lexicon/' + encodeURIComponent(strong));
   return { lemma: data.lemma, entries: data.entries };
@@ -165,8 +171,8 @@ export async function getLexiconEntry(strong) {
 // "All occurrences" word-study sidebar (see build_word_index.py).
 // Returns { strong, totalOccurrences, occurrences, glosses }.
 export async function getWordOccurrences(strong, translationId) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getWordOccurrences(strong, translationId);
+  if (localApi) {
+    return await localApi.getWordOccurrences(strong, translationId);
   }
   const params = new URLSearchParams({ translationId: String(translationId) });
   const data = await fetchJson('/api/lexicon/' + encodeURIComponent(strong) + '/occurrences?' + params.toString());
@@ -185,8 +191,8 @@ export async function getWordOccurrences(strong, translationId) {
 // non-pivot traditions (e.g. LXX -> VUL) for a passage with no pivot
 // address at all — see build_versification_index.py's --manual.
 export async function getVersificationLinks(bookKey) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getVersificationLinks(bookKey);
+  if (localApi) {
+    return await localApi.getVersificationLinks(bookKey);
   }
   const data = await fetchJson('/api/versification/' + encodeURIComponent(bookKey));
   return data.rows;
@@ -197,8 +203,8 @@ export async function getVersificationLinks(bookKey) {
 // numbering. Returns { references }, each place once and already in that
 // numbering — see getCrossReferences in db-queries.js for the fields.
 export async function getCrossReferences(translationId, passages) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getCrossReferences(translationId, passages);
+  if (localApi) {
+    return await localApi.getCrossReferences(translationId, passages);
   }
   const list = passages.map(p => [p.bookKey, p.chapter, p.fromVerse, p.toVerse].join('.')).join(',');
   const data = await fetchJson('/api/xrefs/' + encodeURIComponent(translationId) + '/' + encodeURIComponent(list));
@@ -208,8 +214,8 @@ export async function getCrossReferences(translationId, passages) {
 // Search the lexicon by Strong's number, dictionary lexeme, or literal original text.
 // Returns { query, mode, entry, candidates }
 export async function searchLexicon(query) {
-  if (window.electronAPI) {
-    return await window.electronAPI.searchLexicon(query);
+  if (localApi) {
+    return await localApi.searchLexicon(query);
   }
   const data = await fetchJson('/api/lexicon-search/' + encodeURIComponent(query));
   return { query: data.query, mode: data.mode, entry: data.entry, candidates: data.candidates };
@@ -218,8 +224,8 @@ export async function searchLexicon(query) {
 // Search word occurrences by Strong's number, dictionary lexeme, or literal original text.
 // Returns { query, mode, data, candidates }
 export async function getWordOccurrencesByQuery(query, translationId) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getWordOccurrencesByQuery(query, translationId);
+  if (localApi) {
+    return await localApi.getWordOccurrencesByQuery(query, translationId);
   }
   const params = new URLSearchParams({ translationId: String(translationId) });
   const data = await fetchJson('/api/lexicon-search/occurrences/' + encodeURIComponent(query) + '?' + params.toString());
@@ -232,8 +238,8 @@ export async function getWordOccurrencesByQuery(query, translationId) {
 // Every module that loaded. Returns [{ id, name, version, description,
 // license, homepage, hasUi, contributes: { sidebarPanes: [...] } }].
 export async function listModules() {
-  if (window.electronAPI) {
-    return window.electronAPI.listModules ? await window.electronAPI.listModules() : [];
+  if (localApi) {
+    return localApi.listModules ? await localApi.listModules() : [];
   }
   const data = await fetchJson('/api/modules');
   return data.modules;
@@ -243,8 +249,8 @@ export async function listModules() {
 // @font-face CSS with the font files inlined (see app-fonts.js). index.html
 // runs it all in a sandboxed iframe, never in the page itself.
 export async function getModuleUi(id) {
-  if (window.electronAPI) {
-    return await window.electronAPI.getModuleUi(id);
+  if (localApi) {
+    return await localApi.getModuleUi(id);
   }
   const data = await fetchJson('/api/modules/' + encodeURIComponent(id) + '/ui');
   return { script: data.script, style: data.style, fonts: data.fonts || '' };
@@ -252,8 +258,8 @@ export async function getModuleUi(id) {
 
 // Runs one of a module's operations. args must be JSON-serializable.
 export async function callModule(id, op, args) {
-  if (window.electronAPI) {
-    return await window.electronAPI.callModule(id, op, args === undefined ? null : args);
+  if (localApi) {
+    return await localApi.callModule(id, op, args === undefined ? null : args);
   }
   const base = '/api/m/' + encodeURIComponent(id) + '/' + encodeURIComponent(op);
   const json = JSON.stringify(args === undefined ? null : args);
