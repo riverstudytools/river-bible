@@ -4,9 +4,11 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -14,6 +16,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
+import android.provider.Settings;
 import android.print.PageRange;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
@@ -113,7 +116,26 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "RiverNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
-        web.loadUrl(ORIGIN + "/index.html");
+        // Opened from a River link: the page opens it as a new tab beside the restored ones.
+        String link = saved == null ? linkOf(getIntent()) : null;
+        web.loadUrl(ORIGIN + "/index.html" + (link == null ? "" : "?link=" + Uri.encode(link)));
+    }
+
+    // ---------------- River links (see OPEN IN THE APP in index.html) ----------------
+
+    private static String linkOf(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return null;
+        String scheme = String.valueOf(intent.getData().getScheme()).toLowerCase(java.util.Locale.ROOT);
+        return scheme.equals("https") || scheme.equals("http") || scheme.equals("river-bible") ? intent.getData().toString() : null;
+    }
+
+    /** A link while River is open (launchMode singleTask). */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String link = linkOf(intent);
+        if (link != null && web != null) web.evaluateJavascript("window.riverOpenLink&&riverOpenLink(" + Backend.quote(link) + ")", null);
     }
 
     @Override
@@ -353,6 +375,47 @@ public class MainActivity extends Activity {
             check(key);
             runOnUiThread(new Runnable() {
                 @Override public void run() { MainActivity.this.print(title); }
+            });
+        }
+
+        /** versionName from the build (package.json's version), for Settings > Updates. */
+        @JavascriptInterface
+        public String appVersion(String key) {
+            check(key);
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException e) {
+                return "0";
+            }
+        }
+
+        /** Settings > Links: whether Android offers River for links to the website at all. */
+        @JavascriptInterface
+        public void setOpenLinks(String key, boolean on) {
+            check(key);
+            ComponentName links = new ComponentName(MainActivity.this, getPackageName() + ".LinkHandler");
+            int want = on ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+            if (getPackageManager().getComponentEnabledSetting(links) != want)
+                getPackageManager().setComponentEnabledSetting(links, want, PackageManager.DONT_KILL_APP);
+        }
+
+        /** Android's own page for which links River opens ("Open by default", Android 12 and later). */
+        @JavascriptInterface
+        public void openLinkSettings(String key) {
+            check(key);
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    Uri me = Uri.parse("package:" + getPackageName());
+                    try {
+                        startActivity(new Intent("android.settings.APP_OPEN_BY_DEFAULT_SETTINGS", me));
+                    } catch (ActivityNotFoundException e) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
+                        } catch (ActivityNotFoundException e2) {
+                            toast("Open Android Settings > Apps > River Bible");
+                        }
+                    }
+                }
             });
         }
 

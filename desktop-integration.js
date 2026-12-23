@@ -7,6 +7,11 @@
 //
 // Because Exec is rewritten whenever the AppImage's path changes, moving the file is
 // fixed up the next time you run it. Set RIVER_NO_DESKTOP_INTEGRATION=1 to opt out.
+//
+// River links: while Settings ▸ Links ▸ "Open River links in this app" is on, the .desktop file
+// says it handles river-bible:// links, and ~/.config/mimeapps.list makes River their default
+// app. The website hands a shared passage to that address (see index.html's OPEN IN THE APP);
+// switching the setting off takes both away again.
 
 const { app } = require('electron');
 const fs = require('fs');
@@ -15,6 +20,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const APP_ID = 'river-bible';
+const LINK_TYPE = 'x-scheme-handler/river-bible';
 
 // Desktop Entry spec, two layers: inside a quoted Exec argument \ " ` $ are backslash-escaped and a
 // literal % is %%; then the file's string-value layer doubles every backslash again (so $ becomes \\$).
@@ -23,7 +29,7 @@ function quoteExecArg(p) {
   return '"' + arg.replace(/\\/g, '\\\\') + '"';
 }
 
-function buildDesktopEntry(appImagePath) {
+function buildDesktopEntry(appImagePath, handleLinks) {
   return [
     '[Desktop Entry]',
     'Type=Application',
@@ -35,6 +41,7 @@ function buildDesktopEntry(appImagePath) {
     'Terminal=false',
     'Categories=Education;Literature;',
     `StartupWMClass=${APP_ID}`,
+    ...(handleLinks ? [`MimeType=${LINK_TYPE};`] : []),
     '',
   ].join('\n');
 }
@@ -52,26 +59,89 @@ function writeIfChanged(dest, data) {
   return true;
 }
 
-function installDesktopIntegration() {
-  const appImage = process.env.APPIMAGE;
-  if (!app.isPackaged || !appImage || process.platform !== 'linux') return;
-  if (process.env.RIVER_NO_DESKTOP_INTEGRATION) return;
+// Sets (or, with handler null, removes) `type=handler` in the [Default Applications] section of a
+// mimeapps.list text, leaving every other line as it was. Returns the new text.
+function setDefaultApp(text, type, handler) {
+  const lines = text ? text.replace(/\n$/, '').split('\n') : [];
+  let section = '', inserted = false;
+  const out = [];
+  for (const line of lines) {
+    const head = /^\s*\[(.*)\]\s*$/.exec(line);
+    if (head) {
+      if (section === 'Default Applications' && handler && !inserted) {
+        let at = out.length;
+        while (at > 0 && out[at - 1].trim() === '') at--;      // before the blank line that ends the section
+        out.splice(at, 0, `${type}=${handler}`);
+        inserted = true;
+      }
+      section = head[1];
+      out.push(line);
+      continue;
+    }
+    if (section === 'Default Applications' && line.split('=')[0].trim() === type) {
+      if (handler && !inserted) { out.push(`${type}=${handler}`); inserted = true; }
+      continue;
+    }
+    out.push(line);
+  }
+  if (handler && !inserted) {
+    if (section !== 'Default Applications') {
+      if (out.length && out[out.length - 1].trim() !== '') out.push('');
+      out.push('[Default Applications]');
+    }
+    out.push(`${type}=${handler}`);
+  }
+  return out.length ? out.join('\n') + '\n' : '';
+}
+
+function canIntegrate() {
+  return app.isPackaged && !!process.env.APPIMAGE && process.platform === 'linux' && !process.env.RIVER_NO_DESKTOP_INTEGRATION;
+}
+
+function dataHome() {
+  return process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
+}
+
+// Makes River the app for river-bible:// links, or stops it being that. Only ever touches that one
+// line of mimeapps.list. Returns false where it can't (not running as an AppImage).
+function setLinkHandling(on) {
+  if (!canIntegrate()) return false;
+  try {
+    const appsDir = path.join(dataHome(), 'applications');
+    writeIfChanged(path.join(appsDir, `${APP_ID}.desktop`), buildDesktopEntry(process.env.APPIMAGE, on));
+    const listPath = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'mimeapps.list');
+    let text = '';
+    try { text = fs.readFileSync(listPath, 'utf8'); } catch { /* none yet */ }
+    const owned = new RegExp(`^${LINK_TYPE.replace(/[+.]/g, '\\$&')}=${APP_ID}\\.desktop;?$`, 'm').test(text);
+    // Off removes the line only while it still names River: another app the user chose keeps it.
+    const next = on ? setDefaultApp(text, LINK_TYPE, `${APP_ID}.desktop`) : (owned ? setDefaultApp(text, LINK_TYPE, null) : text);
+    if (next !== text) writeIfChanged(listPath, next);
+    execFile('update-desktop-database', [appsDir], { timeout: 10000 }, () => {});
+    return true;
+  } catch (err) {
+    console.warn('Could not change River link handling:', err && err.message ? err.message : err);
+    return false;
+  }
+}
+
+// handleLinks: the "Open River links in this app" setting (on unless switched off).
+function installDesktopIntegration(handleLinks) {
+  if (!canIntegrate()) return;
 
   try {
-    const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
+    const dataDir = dataHome();
 
     // The icon sits at the root of the AppImage, next to the executable (see build.sh).
     const iconSrc = path.join(path.dirname(process.execPath), `${APP_ID}.png`);
-    const iconDest = path.join(dataHome, 'icons', 'hicolor', '512x512', 'apps', `${APP_ID}.png`);
+    const iconDest = path.join(dataDir, 'icons', 'hicolor', '512x512', 'apps', `${APP_ID}.png`);
     let iconChanged = false;
     if (fs.existsSync(iconSrc)) iconChanged = writeIfChanged(iconDest, fs.readFileSync(iconSrc));
 
-    const desktopDest = path.join(dataHome, 'applications', `${APP_ID}.desktop`);
-    writeIfChanged(desktopDest, buildDesktopEntry(appImage));
+    setLinkHandling(handleLinks !== false);   // writes river-bible.desktop too
 
     // Best effort: nudge the icon cache so the icon shows up without logging out. Failure is harmless.
     if (iconChanged) {
-      execFile('gtk-update-icon-cache', ['-f', '-t', path.join(dataHome, 'icons', 'hicolor')],
+      execFile('gtk-update-icon-cache', ['-f', '-t', path.join(dataDir, 'icons', 'hicolor')],
         { timeout: 10000 }, () => {});
     }
   } catch (err) {
@@ -79,4 +149,4 @@ function installDesktopIntegration() {
   }
 }
 
-module.exports = { installDesktopIntegration, buildDesktopEntry, quoteExecArg };
+module.exports = { installDesktopIntegration, setLinkHandling, canIntegrate, buildDesktopEntry, quoteExecArg, setDefaultApp };

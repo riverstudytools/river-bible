@@ -21,5 +21,31 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- River links (see OPEN IN THE APP in index.html): passage links to the website, and the
+             river-bible:// links it hands over. A separate entry so Settings > Links can switch it
+             off (MainActivity.setOpenLinks). Android opens these without asking once the website
+             serves /.well-known/assetlinks.json (server.js) with the key in android/signing-cert.sha256. -->
+        <activity-alias
+            android:name=".LinkHandler"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="earlychristianbible.org" />
+                <data android:host="www.earlychristianbible.org" />
+                <data android:path="/" />
+                <data android:path="/index.html" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="river-bible" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

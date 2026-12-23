@@ -15,7 +15,7 @@ const { createQueries } = require('./db-queries');
 const { createModuleHost } = require('./module-host');
 const { fontFaceCss } = require('./app-fonts');
 const updater = require('./updater');
-const { installDesktopIntegration } = require('./desktop-integration');
+const { installDesktopIntegration, setLinkHandling, canIntegrate } = require('./desktop-integration');
 
 // AppImage FUSE mounts are nosuid, so chrome-sandbox can never be mode
 // 4755 root. Chromium then aborts if that helper is present but
@@ -25,6 +25,27 @@ if (process.env.APPIMAGE || process.env.APPDIR) {
   app.commandLine.appendSwitch('no-sandbox');
   app.commandLine.appendSwitch('disable-setuid-sandbox');
 }
+
+/* River links. A passage link reaches the app as a command-line argument: river-bible://open?r=John+3:16
+   from the website's hand-off (see desktop-integration.js), or a plain https:// share link given
+   by hand. Only one River runs: a link given to a second start goes to the window already open,
+   as a new tab. The page reads the link itself (index.html's openAppLink). */
+function linkFromArgs(args) {
+  return args.find((a) => /^river-bible:/i.test(a) || /^https?:\/\/[^/\s]+\/?\?/i.test(a)) || null;
+}
+const gotSingleLock = app.requestSingleInstanceLock();
+if (!gotSingleLock) app.quit();
+app.on('second-instance', (event, args) => {
+  if (!app.isReady()) return;
+  const link = linkFromArgs(args.slice(1));
+  const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+  if (!win) { createWindow(loadSettingsSync(), null, link); return; }
+  if (!link) { createWindow(loadSettingsSync()); return; }    // starting River again opens another window, as before
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  win.webContents.send('app:openLink', link);
+});
 
 let db;
 let queries;
@@ -258,6 +279,11 @@ function registerIpcHandlers() {
 
   // Settings ▸ Updates. The renderer passes its live (possibly not yet saved)
   // choice for "Check now"; background checks read settings.json instead.
+  // Settings ▸ Links: whether river-bible:// links open in this app. { supported: false } where the
+  // system can't be told (not an AppImage); the setting is still kept.
+  ipcMain.handle('links:set', (event, on) => ({ supported: canIntegrate() && setLinkHandling(!!on) }));
+  ipcMain.handle('links:supported', () => canIntegrate());
+
   ipcMain.handle('updater:getStatus', () => updater.getStatus());
   ipcMain.handle('updater:check', (event, config) => {
     const mode = config && ['github', 'custom', 'off'].includes(config.mode) ? config.mode : 'github';
@@ -296,7 +322,7 @@ function registerIpcHandlers() {
   });
 }
 
-function createWindow(settings, openTabPayload) {
+function createWindow(settings, openTabPayload, link) {
   const startDark = !settings || settings.darkMode !== false; // matches index.html's own default (dark unless explicitly turned off before)
   const win = new BrowserWindow({
     width: 1280,
@@ -321,7 +347,8 @@ function createWindow(settings, openTabPayload) {
       sandbox: true
     }
   });
-  win.loadFile('index.html', openTabPayload ? { query: { openTab: JSON.stringify(openTabPayload) } } : undefined);
+  const query = openTabPayload ? { openTab: JSON.stringify(openTabPayload) } : link ? { link } : null;
+  win.loadFile('index.html', query ? { query } : undefined);
   // Dynamically reflect page title updates on the native OS window frame
   win.on('page-title-updated', (event, title) => {
     win.setTitle(title);
@@ -514,7 +541,7 @@ function buildMenuTemplate(win, settings) {
   ];
 }
 
-app.whenReady().then(() => {
+if (gotSingleLock) app.whenReady().then(() => {
   openDatabase();
   startModules(loadSettingsSync());   // its disabledModules list
   registerIpcHandlers();
@@ -524,8 +551,8 @@ app.whenReady().then(() => {
   // finishes booting, to apply the rest of it (session tabs, etc.) —
   // this copy is only used for the native menu's initial checked state.
   const initialSettings = loadSettingsSync();
-  createWindow(initialSettings);
-  installDesktopIntegration(); // AppImage only: app-menu entry + icon
+  createWindow(initialSettings, null, linkFromArgs(process.argv.slice(1)));
+  installDesktopIntegration(!initialSettings || initialSettings.openLinksInApp !== false); // AppImage only: app-menu entry, icon, river-bible:// links
   updater.startBackgroundChecks(getUpdateConfig);
 
   app.on('activate', () => {

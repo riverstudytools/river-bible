@@ -13,7 +13,7 @@
   var key = document.currentScript.getAttribute('data-key');
   document.currentScript.removeAttribute('data-key');
   var native = {};
-  ['query', 'fs', 'closeOwner', 'job', 'openExternal', 'copy', 'saveText', 'print', 'setBars'].forEach(function (name) {
+  ['query', 'fs', 'closeOwner', 'job', 'openExternal', 'copy', 'saveText', 'print', 'setBars', 'appVersion', 'setOpenLinks', 'openLinkSettings'].forEach(function (name) {
     native[name] = function () {
       return window.RiverNative[name].apply(window.RiverNative, [key].concat(Array.prototype.slice.call(arguments)));
     };
@@ -129,11 +129,12 @@
       }
     };
   }
+  function savedSettings() {
+    try { return JSON.parse(localStorage.getItem('river-bible-settings')) || {}; } catch (err) { return {}; }
+  }
   function savedDisabledModules() {
-    try {
-      var list = JSON.parse(localStorage.getItem('river-bible-settings')).disabledModules;
-      return Array.isArray(list) ? list : [];
-    } catch (err) { return []; }
+    var list = savedSettings().disabledModules;
+    return Array.isArray(list) ? list : [];
   }
   var moduleHost = loadScript('node-shims.js').then(function () { return loadScript('module-page.js'); }).then(function () {
     riverRequire = riverNode(native, riverModuleFiles);
@@ -195,6 +196,77 @@
       url: 'https://github.com/riverstudytools/fathers-lookup/releases/latest/download/fathers-river-module.tar.gz'
     }]
   };
+  // ---------------- updating River itself ----------------
+  // Android doesn't let an app replace itself. River looks for a newer release with an .apk (about once
+  // a day, and on Check Now); Install opens the APK's address, the phone downloads it, and a tap on the
+  // download installs it over this copy. That works only because every release is signed with the same
+  // key (android/README.md). The same Settings ▸ Updates choices as the desktop: GitHub Releases, a
+  // custom address (a GitHub repository, or a JSON file {"version": "…", "url": "…apk"}), or never.
+  var REPO = 'riverstudytools/river-bible', CHECK_EVERY = 20 * 3600 * 1000, LAST_CHECK = 'river-update-check';
+  var update = { state: 'idle' }, offer = null, updateListeners = new Set();
+  function setUpdate(st, notify) {
+    update = st;
+    updateListeners.forEach(function (fn) { fn(Object.assign({ notify: !!notify }, st)); });
+    return st;
+  }
+  function versionParts(v) {
+    var m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(v || ''));
+    return m ? [+m[1], +m[2], +(m[3] || 0)] : null;
+  }
+  function newer(a, b) {
+    var x = versionParts(a), y = versionParts(b);
+    if (!x || !y) return false;
+    for (var i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+    return false;
+  }
+  function updateSource(config) {
+    var url = config.mode === 'custom' ? String(config.url || '').trim() : '';
+    if (!url) return 'https://api.github.com/repos/' + REPO + '/releases/latest';
+    var gh = /^https?:\/\/github\.com\/([^/\s]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i.exec(url);
+    return gh ? 'https://api.github.com/repos/' + gh[1] + '/' + gh[2] + '/releases/latest' : url;
+  }
+  function offerFrom(json, base) {
+    if (json && typeof json.version === 'string' && typeof json.url === 'string') {
+      return { version: json.version.replace(/^v/i, ''), url: new URL(json.url, base).href };
+    }
+    if (!json || json.draft || json.prerelease) return null;
+    var apk = (json.assets || []).filter(function (a) { return /\.apk$/i.test(a.name || '') && a.browser_download_url; })[0];
+    var version = versionParts(json.tag_name || json.name) && String(json.tag_name || json.name).replace(/^v/i, '');
+    return apk && version ? { version: version, url: apk.browser_download_url } : null;
+  }
+  function checkForUpdates(config, notify) {
+    config = config || {};
+    var current = native.appVersion();
+    setUpdate({ state: 'checking' });
+    var source = updateSource(config);
+    return job('fetch', source).then(function (r) {
+      var status = parseInt(r, 10);
+      if (status === 404) throw new Error('no release found there');
+      if (status !== 200) throw new Error('the server answered ' + status);
+      localStorage.setItem(LAST_CHECK, String(Date.now()));
+      offer = offerFrom(JSON.parse(r.slice(r.indexOf(' ') + 1)), source);
+      if (offer && newer(offer.version, current)) return setUpdate({ state: 'available', version: offer.version }, notify);
+      offer = null;
+      return setUpdate({ state: 'current' });
+    }).catch(function (err) {
+      return setUpdate({ state: 'error', message: 'Could not look for updates: ' + err.message });
+    });
+  }
+  setTimeout(function () {
+    var s = savedSettings(), mode = ['github', 'custom', 'off'].indexOf(s.updateMode) >= 0 ? s.updateMode : 'github';
+    if (mode === 'off' || Date.now() - Number(localStorage.getItem(LAST_CHECK) || 0) < CHECK_EVERY) return;
+    checkForUpdates({ mode: mode, url: s.updateUrl }, true);
+  }, 20000);
+  Object.assign(own, {
+    checkForUpdates: function (config) { return checkForUpdates(config, false); },
+    getUpdateStatus: function () { return Promise.resolve(update); },
+    onUpdateStatus: function (fn) { updateListeners.add(fn); return function () { updateListeners.delete(fn); }; },
+    installUpdate: function () { if (offer) native.openExternal(offer.url); },
+    // Settings ▸ Links: whether links to the website open in this app (see MainActivity.setOpenLinks).
+    setOpenLinks: function (on) { native.setOpenLinks(!!on); },
+    openLinkSettings: function () { native.openLinkSettings(); }
+  });
+
   window.riverAndroid = new Proxy(own, {
     get: function (target, name) {
       if (name in target || typeof name !== 'string') return target[name];

@@ -3240,7 +3240,23 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
         <div class="menu-separator"></div>
       </div>
 
-      <!-- Electron only: the website is always current, so this block stays hidden there. -->
+      <!-- Every version, worded for each: see OPEN IN THE APP. -->
+      <div id="settingsLinksSection">
+        <div class="settings-section-hdg">Links</div>
+        <div class="menu-row switch-row" id="settingsOpenLinksRow">
+          <span class="menu-row-label" id="settingsOpenLinksLabel">Open Shared Links in the River App</span>
+          <span class="switch" id="settingsOpenLinksSwitch"><span class="switch-knob"></span></span>
+        </div>
+        <p class="settings-hint" id="settingsOpenLinksHint"></p>
+        <div class="settings-import-export" id="settingsLinksButtons" hidden>
+          <button type="button" class="btn flat" id="settingsLinksSetupBtn" hidden>Set Up My Browser</button>
+          <button type="button" class="btn flat" id="settingsLinksAndroidBtn" hidden>Android Link Settings</button>
+        </div>
+
+        <div class="menu-separator"></div>
+      </div>
+
+      <!-- Desktop and Android apps only: the website is always current, so this block stays hidden there. -->
       <div id="settingsUpdatesSection" hidden>
         <div class="settings-section-hdg">Updates</div>
         <div class="menu-row menu-row-wrap" id="settingsUpdateModeRow">
@@ -3258,9 +3274,10 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
         <p class="settings-hint" id="settingsUpdateHint">River checks its GitHub Releases when it starts and downloads new versions in the background. They install when you close River, so the next start is the new version.</p>
         <div class="settings-import-export">
           <button type="button" class="btn flat" id="settingsUpdateCheckBtn">Check Now</button>
+          <button type="button" class="btn flat" id="settingsUpdateInstallBtn" hidden>Install</button>
           <span class="settings-hint" id="settingsUpdateStatus" aria-live="polite"></span>
         </div>
-        <p class="settings-hint">Updating works in the AppImage version only.</p>
+        <p class="settings-hint" id="settingsUpdateAppImageNote">Updating works in the AppImage version only.</p>
 
         <div class="menu-separator"></div>
       </div>
@@ -3411,7 +3428,10 @@ var state = {
   // own to use). On the website this setting is ignored and hidden — links use the site's own origin.
   // See shareOrigin / normalizeShareDomain.
   shareDomain: 'earlychristianbible.org',
-  // Electron/AppImage only — see updater.js. 'github' (default) | 'custom' | 'off'; updateUrl is used by 'custom'.
+  // Settings ▸ Links (see OPEN IN THE APP): in the apps, whether River links open in the app (default on);
+  // on the website, whether a shared link is handed to the River app (default off).
+  openLinksInApp: null,
+  // Desktop (updater.js) and Android (android-client.js). 'github' (default) | 'custom' | 'off'; updateUrl is used by 'custom'.
   updateMode: 'github',
   updateUrl: '',
   disabledModules: [],      // module ids switched off in Settings ▸ Modules
@@ -12974,7 +12994,121 @@ settingsShareDomainInput.addEventListener('change', function(){
 });
 syncShareDomainSetting();
 
-// Settings ▸ Updates (Electron only; main.js reads updateMode/updateUrl back out of settings.json,
+/* ---------------- OPEN IN THE APP ----------------
+   A shared passage is an ordinary website link (https://<domain>/?r=John+3:16), so it works for
+   anyone. Where River is installed it can open in the app instead:
+     Android  the app claims links to the website itself (android/AndroidManifest.xml); the switch
+              below turns that claim off and on (MainActivity's setOpenLinks).
+     Linux    a desktop can't give one website's links to an app, so the website hands the passage
+              over: when this setting is on in the browser, a shared link that loads here also opens
+              river-bible://open?r=… , which the AppImage registers (desktop-integration.js). If no app
+              answers, nothing changes: the passage is already showing on the website.
+   Either app opens a link as a new tab (openAppLink). */
+var IS_RIVER_APP = !!(window.electronAPI || window.riverAndroid);
+function openLinksInApp(){
+  return typeof state.openLinksInApp === 'boolean' ? state.openLinksInApp : IS_RIVER_APP;
+}
+var settingsOpenLinksSwitch = document.getElementById('settingsOpenLinksSwitch');
+var settingsOpenLinksHint = document.getElementById('settingsOpenLinksHint');
+var settingsLinksSetupBtn = document.getElementById('settingsLinksSetupBtn');
+var settingsLinksAndroidBtn = document.getElementById('settingsLinksAndroidBtn');
+var desktopLinksSupported = true;
+function linkDomainLabel(){
+  return normalizeShareDomain(state.shareDomain).replace(/^https?:\/\//, '');
+}
+function syncOpenLinksSetting(){
+  var on = openLinksInApp();
+  setSwitch(settingsOpenLinksSwitch, on);
+  var hint;
+  if (window.riverAndroid){
+    hint = 'Links to ' + DEFAULT_SHARE_DOMAIN + ' open here instead of in the browser. If they still open in the browser, allow them under Android Link Settings ▸ Open supported links.';
+  } else if (window.electronAPI){
+    hint = 'Passage links on ' + linkDomainLabel() + ' open here instead of in the browser. Set Up My Browser opens the website and switches on its “Open Shared Links in the River App” setting; your browser may ask once whether to open River.' +
+      (desktopLinksSupported ? '' : ' Works in the AppImage version only.');
+  } else {
+    hint = 'For a computer or phone with the River app: a shared passage link that opens here also opens in the app. If the app doesn’t open, the passage stays here.';
+  }
+  settingsOpenLinksHint.textContent = hint;
+  settingsLinksSetupBtn.hidden = !(window.electronAPI && on);
+  settingsLinksAndroidBtn.hidden = !(window.riverAndroid && on);
+  document.getElementById('settingsLinksButtons').hidden = settingsLinksSetupBtn.hidden && settingsLinksAndroidBtn.hidden;
+}
+// Also tells the system, in the apps. null means the default for this version.
+function setOpenLinksInApp(value){
+  state.openLinksInApp = value;
+  syncOpenLinksSetting();
+  var on = openLinksInApp();
+  if (window.electronAPI && window.electronAPI.setLinkHandling){
+    window.electronAPI.setLinkHandling(on).then(function(r){
+      desktopLinksSupported = !!(r && r.supported);
+      syncOpenLinksSetting();
+    });
+  }
+  if (window.riverAndroid && window.riverAndroid.setOpenLinks) window.riverAndroid.setOpenLinks(on);
+}
+if (!IS_RIVER_APP) document.getElementById('settingsOpenLinksLabel').textContent = 'Open Shared Links in the River App';
+else document.getElementById('settingsOpenLinksLabel').textContent = 'Open River Links in This App';
+document.getElementById('settingsOpenLinksRow').addEventListener('click', function(){
+  setOpenLinksInApp(!openLinksInApp());
+  scheduleSaveSettings();
+});
+settingsLinksSetupBtn.addEventListener('click', function(){
+  window.electronAPI.openExternal(shareOrigin() + '/?openInApp=1');
+});
+settingsLinksAndroidBtn.addEventListener('click', function(){
+  window.riverAndroid.openLinkSettings();
+});
+if (window.electronAPI && window.electronAPI.linkHandlingSupported){
+  window.electronAPI.linkHandlingSupported().then(function(ok){ desktopLinksSupported = !!ok; syncOpenLinksSetting(); });
+}
+syncOpenLinksSetting();
+
+// A River link given to the app (river-bible://open?…, or a website share link): opens it as a new tab.
+// Links that come before the app has finished starting wait for it.
+var appLinksReady = false, pendingAppLinks = [];
+function openAppLink(link){
+  if (!appLinksReady){ pendingAppLinks.push(link); return true; }
+  var url;
+  try { url = new URL(String(link)); } catch (err){ return false; }
+  var payload = payloadFromShareParams(url.searchParams);
+  if (!payload) return false;       // e.g. the website's front page: River is open, which is enough
+  try { seedTabFromUrlPayload(payload); } catch (err){ console.error('Could not open the link:', err); return false; }
+  return true;
+}
+window.riverOpenLink = openAppLink;     // MainActivity.java
+if (window.electronAPI && window.electronAPI.onOpenLink) window.electronAPI.onOpenLink(openAppLink);
+function appLinksStarted(){
+  appLinksReady = true;
+  pendingAppLinks.splice(0).forEach(openAppLink);
+}
+
+// The website's half: hand a shared link that just loaded to the River app. Once per link per browser
+// tab, so reloading the page or coming Back to it doesn't open the app again.
+function handOffToApp(search){
+  var seen = 'river-handed-off:' + search;
+  try { if (sessionStorage.getItem(seen)) return; sessionStorage.setItem(seen, '1'); } catch (err){ /* private mode: try anyway */ }
+  var link = 'river-bible://open' + search, answered = false;
+  function left(){ answered = true; }
+  window.addEventListener('blur', left);
+  document.addEventListener('visibilitychange', left);
+  if (/Firefox\//.test(navigator.userAgent)){
+    // Firefox shows an error page for a link type nothing handles; from a hidden frame it just doesn't open.
+    var frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.src = link;
+    document.body.appendChild(frame);
+    setTimeout(function(){ frame.remove(); }, 5000);
+  } else {
+    location.href = link;        // left alone by the browser when no app handles it
+  }
+  setTimeout(function(){
+    window.removeEventListener('blur', left);
+    document.removeEventListener('visibilitychange', left);
+    if (!answered) showToast('If the River app doesn’t open, the passage is right here.');
+  }, 3000);
+}
+
+// Settings ▸ Updates (Electron and Android; main.js reads updateMode/updateUrl back out of settings.json,
 // and the "Check Now" button hands it the live values so it works before the debounced save lands).
 // ---- Settings ▸ Modules ----
 // Lists every module River found, working or not. In the desktop and Android
@@ -13215,11 +13349,20 @@ var settingsUpdateUrlRow = document.getElementById('settingsUpdateUrlRow');
 var settingsUpdateUrlInput = document.getElementById('settingsUpdateUrlInput');
 var settingsUpdateHint = document.getElementById('settingsUpdateHint');
 var settingsUpdateStatus = document.getElementById('settingsUpdateStatus');
-var UPDATE_HINTS = {
+var UPDATE_HINTS = window.riverAndroid ? {
+  // Android doesn't let an app replace itself: Install downloads the new version, and a tap on the download installs it over this one.
+  github: 'River looks for a new version on its GitHub Releases about once a day. Install downloads it; tap the download to install it over this one. Your settings and modules stay.',
+  custom: 'Paste a GitHub repository address (https://github.com/owner/repo), or the address of a JSON file such as {"version": "1.7.0", "url": "https://…/River-Bible-1.7.0.apk"}.',
+  off: 'River will not look for updates on its own. You can still use Check Now.'
+} : {
   github: 'River checks its GitHub Releases when it starts and downloads new versions in the background. They install when you close River, so the next start is the new version.',
   custom: 'Paste a GitHub repository address (https://github.com/owner/repo) or the web folder that holds latest-linux.yml and the AppImage.',
   off: 'River will not look for updates on its own. You can still use Check Now or Help ▸ Check for Updates.'
 };
+var settingsUpdateInstallBtn = document.getElementById('settingsUpdateInstallBtn');
+// The desktop's updater (preload.js) or Android's (android-client.js): the same calls.
+var appUpdater = window.electronAPI && window.electronAPI.checkForUpdates ? window.electronAPI
+  : (window.riverAndroid && window.riverAndroid.checkForUpdates ? window.riverAndroid : null);
 function syncUpdateSettings(){
   Array.prototype.forEach.call(settingsUpdateModeGroup.querySelectorAll('[data-update-mode]'), function(b){
     var on = b.getAttribute('data-update-mode') === state.updateMode;
@@ -13236,13 +13379,16 @@ function showUpdateStatus(st){
   else if (st.state === 'checking') t = 'Checking…';
   else if (st.state === 'downloading') t = 'Downloading ' + (st.version || '') + (typeof st.percent === 'number' ? ' (' + st.percent + '%)' : '') + '…';
   else if (st.state === 'downloaded') t = 'Version ' + st.version + ' is ready. It installs when you close River.';
+  else if (st.state === 'available') t = 'Version ' + st.version + ' is available.';
   else if (st.state === 'current') t = 'You have the latest version.';
   else if (st.state === 'error') t = st.message || 'Could not check for updates.';
   else if (st.state === 'unsupported') t = 'Updates are not available in this build.';
   settingsUpdateStatus.textContent = t;
+  settingsUpdateInstallBtn.hidden = !(st && st.state === 'available' && appUpdater && appUpdater.installUpdate);
 }
-if (window.electronAPI && window.electronAPI.checkForUpdates){
+if (appUpdater){
   settingsUpdatesSection.hidden = false;
+  document.getElementById('settingsUpdateAppImageNote').hidden = !window.electronAPI;
   settingsUpdateModeGroup.addEventListener('click', function(e){
     var btn = e.target.closest('[data-update-mode]');
     if (!btn) return;
@@ -13256,13 +13402,17 @@ if (window.electronAPI && window.electronAPI.checkForUpdates){
   });
   document.getElementById('settingsUpdateCheckBtn').addEventListener('click', function(){
     state.updateUrl = settingsUpdateUrlInput.value.trim();
-    window.electronAPI.checkForUpdates({ mode: state.updateMode, url: state.updateUrl }).then(showUpdateStatus);
+    appUpdater.checkForUpdates({ mode: state.updateMode, url: state.updateUrl }).then(showUpdateStatus);
   });
-  window.electronAPI.onUpdateStatus(function(st){
+  settingsUpdateInstallBtn.addEventListener('click', function(){ appUpdater.installUpdate(); });
+  appUpdater.onUpdateStatus(function(st){
     showUpdateStatus(st);
-    if (st && st.notify && settingsUpdateStatus.textContent) showToast(settingsUpdateStatus.textContent); // answer to Help ▸ Check for Updates
+    // The answer to Help ▸ Check for Updates, or Android's daily look finding a new version.
+    if (st && st.notify && settingsUpdateStatus.textContent){
+      showToast(settingsUpdateStatus.textContent + (st.state === 'available' ? ' Install it from Settings ▸ Updates.' : ''));
+    }
   });
-  window.electronAPI.getUpdateStatus().then(showUpdateStatus);
+  appUpdater.getUpdateStatus().then(showUpdateStatus);
 }
 syncUpdateSettings();
 
@@ -13330,6 +13480,7 @@ function applySettingsBlob(data, opts){
   syncRelatedWordsSetting();
   state.shareDomain = normalizeShareDomain(data.shareDomain);
   syncShareDomainSetting();
+  setOpenLinksInApp(typeof data.openLinksInApp === 'boolean' ? data.openLinksInApp : null);
   state.updateMode = normalizeUpdateMode(data.updateMode);
   state.updateUrl = typeof data.updateUrl === 'string' ? data.updateUrl.trim() : '';
   state.disabledModules = normalizeModuleIdList(data.disabledModules);
@@ -13718,6 +13869,7 @@ function buildSettingsPayload(){
     relatedWordsDefault: state.relatedWordsDefault,
     relatedWordsLast: state.relatedWordsLast,
     shareDomain: state.shareDomain,
+    openLinksInApp: state.openLinksInApp,
     updateMode: state.updateMode,
     updateUrl: state.updateUrl,
     disabledModules: state.disabledModules.slice(),
@@ -13908,6 +14060,9 @@ function restoreSession(session){
       syncRelatedWordsSetting();
       state.shareDomain = normalizeShareDomain(saved.shareDomain);
       syncShareDomainSetting();
+      state.openLinksInApp = typeof saved.openLinksInApp === 'boolean' ? saved.openLinksInApp : null;
+      syncOpenLinksSetting();
+      if (window.riverAndroid && window.riverAndroid.setOpenLinks) window.riverAndroid.setOpenLinks(openLinksInApp());   // the phone's own switch follows the setting
       state.updateMode = normalizeUpdateMode(saved.updateMode);
       state.updateUrl = typeof saved.updateUrl === 'string' ? saved.updateUrl.trim() : '';
       state.disabledModules = normalizeModuleIdList(saved.disabledModules);
@@ -14066,6 +14221,24 @@ function restoreSession(session){
         renderTabIntoPane(firstRunTab.id, 0);
       } else {
         createTab(true);
+      }
+    }
+
+    // OPEN IN THE APP: a River link the app was started with opens as a new tab beside the restored
+    // ones; then any that arrived while starting.
+    var linkParam = params.get('link');
+    if (linkParam && IS_RIVER_APP) history.replaceState(null, '', location.pathname);
+    appLinksStarted();
+    if (linkParam && IS_RIVER_APP) openAppLink(linkParam);
+    if (!IS_RIVER_APP){
+      if (params.get('openInApp') === '1'){
+        // Settings ▸ Links ▸ Set Up My Browser, in the desktop app, opened this.
+        setOpenLinksInApp(true);
+        scheduleSaveSettings();
+        history.replaceState(null, '', location.pathname);
+        showToast('Shared passage links on this site will now open in the River app. Change it in Settings ▸ Links.');
+      } else if (shortPayload && seededFromUrl && params.get('o') !== '1' && openLinksInApp()){
+        handOffToApp(location.search);
       }
     }
   } catch (err){

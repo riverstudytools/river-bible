@@ -91,6 +91,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // setWindowOpenHandler backstop.
   openExternal: (url) => ipcRenderer.send('open-external', url),
 
+  // River links (see main.js's linkFromArgs): one given to River while this window is open, and
+  // Settings ▸ Links' switch for whether river-bible:// links open here.
+  onOpenLink: (callback) => {
+    const listener = (event, link) => callback(link);
+    ipcRenderer.on('app:openLink', listener);
+    return () => ipcRenderer.removeListener('app:openLink', listener);
+  },
+  setLinkHandling: (on) => ipcRenderer.invoke('links:set', !!on),
+  linkHandlingSupported: () => ipcRenderer.invoke('links:supported'),
+
   // In-page find (Ctrl/Cmd+F) — index.html's find bar drives Chromium's
   // native webContents.findInPage/stopFindInPage through these, and
   // listens for results via onFoundInPage. See main.js's 'find-in-page'/

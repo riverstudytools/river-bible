@@ -90,6 +90,29 @@ new method there must start with `check(key)`; see THE KEY in `MainActivity.java
 If one of the shared module files starts using another Node function, add it to
 `node-shims.js`.
 
+## Updates
+
+About once a day (and on Settings ▸ Updates ▸ Check Now) the app looks at the newest
+GitHub release for an `.apk` newer than itself. Install opens that download, and a tap
+on the downloaded file installs it over the old one; settings and modules stay. So:
+
+- each release needs its APK: `./build.sh` adds it when the signing key is on the
+  machine (or run `android/build.sh --publish` afterwards);
+- the version in `package.json` must go up, since the version code comes from it;
+- every APK must be signed with the same key (see Signing).
+
+Settings ▸ Updates can point at another GitHub repository, or at a JSON file
+`{"version": "1.7.0", "url": "https://…/River-Bible-1.7.0.apk"}`, or be turned off.
+
+## Links
+
+Passage links to `earlychristianbible.org` (and `river-bible://` links) open in the
+app, as a new tab. Settings ▸ Links turns this off. Android 12 and later open them
+without asking only once the website serves `/.well-known/assetlinks.json`, which
+`server.js` builds from `signing-cert.sha256` (deploy that file with the site);
+until then, Settings ▸ Links ▸ Android Link Settings ▸ Open supported links. The
+domain is fixed in `AndroidManifest.xml`, since Android reads it at install time.
+
 ## Not included yet
 
-In-app updates of River itself, and 32-bit phones.
+32-bit phones.

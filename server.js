@@ -39,6 +39,29 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use('/modules', (req, res) => res.status(404).end());
+
+/* Android App Links: this file tells phones that the River app (signed with the key whose
+   fingerprint android/build.sh keeps in android/signing-cert.sha256) may open this site's passage
+   links without asking. See OPEN IN THE APP in index.html. Read once; deploy the fingerprint
+   file with the site. */
+const androidAssetLinks = (() => {
+  try {
+    const hex = fs.readFileSync(path.join(__dirname, 'android', 'signing-cert.sha256'), 'utf8').trim();
+    if (!/^[0-9a-f]{64}$/i.test(hex)) return null;
+    return [{
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'io.github.riverstudytools.riverbible',
+        sha256_cert_fingerprints: [hex.toUpperCase().match(/../g).join(':')],
+      },
+    }];
+  } catch { return null; }
+})();
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  if (!androidAssetLinks) return res.status(404).end();
+  res.json(androidAssetLinks);
+});
 app.use(express.static(__dirname));
 
 /* ================================================================

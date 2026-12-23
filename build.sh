@@ -8,6 +8,7 @@
 #   ./build.sh --version 1.2.0  skip the version prompt
 #   ./build.sh --yes            skip the confirmation prompt
 #   ./build.sh --verbose        also show electron-forge's own debug log (very chatty)
+#   ./build.sh --no-android     don't also build the Android app and add it to the release
 #
 # Prerequisites: bible.sqlite (run ./build_database.sh first), node + npm, git, curl,
 # and — for publishing — the GitHub CLI (`gh auth login`). No FUSE needed: the AppImage is
@@ -17,6 +18,8 @@
 # Output (in out/release/):
 #   River-Bible-<version>-x86_64.AppImage
 #   latest-linux.yml            <- what the in-app updater reads; must be uploaded with the AppImage
+#   River-Bible-<version>.apk   <- when the Android signing key is on this machine (see android/README.md);
+#                                  the Android app updates from the newest release's .apk
 
 set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
@@ -34,6 +37,7 @@ URUNTIME_URL="https://github.com/VHSgunzo/uruntime/releases/latest/download/urun
 PUBLISH=1
 ASSUME_YES=0
 VERBOSE=0
+ANDROID=1
 NEXT=""
 
 while [ $# -gt 0 ]; do
@@ -42,6 +46,7 @@ while [ $# -gt 0 ]; do
     --yes|-y)     ASSUME_YES=1 ;;
     --version)    NEXT="${2:-}"; shift ;;
     --verbose|-v) VERBOSE=1 ;;
+    --no-android) ANDROID=0 ;;
     -h|--help)    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)            echo "Unknown option: $1 (try --help)" >&2; exit 1 ;;
   esac
@@ -104,6 +109,14 @@ if [ "$PUBLISH" = 1 ]; then
   git fetch --quiet origin
   if [ -n "$(git rev-list 'HEAD..@{u}' 2>/dev/null || true)" ]; then
     die "Your branch is behind origin. Pull first."
+  fi
+  # The Android app looks for its update in the newest release, so each release should carry the APK.
+  ANDROID_KEYS="${RIVER_ANDROID_KEYS:-$HOME/.config/river-bible-android}"
+  if [ "$ANDROID" = 1 ] && [ ! -f "$ANDROID_KEYS/release.keystore" ]; then
+    echo "The Android signing key isn't on this machine ($ANDROID_KEYS), so this release would have no APK"
+    echo "and phones wouldn't be offered it. See 'Signing' in android/README.md."
+    confirm "Release without the Android app?" || exit 1
+    ANDROID=0
   fi
 fi
 
@@ -314,5 +327,10 @@ gh release create "$TAG" \
   --repo "$REPO" --verify-tag \
   --title "$APP_NAME $NEXT" --generate-notes \
   ${PRE_FLAG[@]+"${PRE_FLAG[@]}"}
+
+if [ "$ANDROID" = 1 ]; then
+  say "Building the Android app for $TAG"
+  android/build.sh --publish || echo "The Android build failed; the release has no APK yet. Fix it, then run: android/build.sh --publish"
+fi
 
 say "Done: https://github.com/$REPO/releases/tag/$TAG"
