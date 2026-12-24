@@ -12,3 +12,7 @@ modules/*
 
 # Android build
 android/.build/
+
+# Python bytecode
+__pycache__/
+*.pyc
