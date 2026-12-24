@@ -2479,6 +2479,11 @@ p.block[dir="rtl"].indent1stlinered{ margin-right:0; }
 .pop-row .k{ color:var(--dim-fg); flex-shrink:0; }
 .pop-row .v{ text-align:right; font-weight:600; }
 .pop-parsing-raw{ font-family:monospace; font-size:calc(12.5px + var(--mobile-font-bump, 0px)); color:var(--dim-fg); font-weight:400;}
+.pop-run-word{
+  font:inherit; color:inherit; background:var(--subtle-bg-hover); border:1px solid transparent; border-radius:5px;
+  padding:1px 7px; margin:0 0 3px; cursor:pointer;
+}
+.pop-run-word.current{ border-color:var(--accent); }
 .pop-gloss{
   margin-top:10px;
   padding-top:10px;
@@ -9688,12 +9693,13 @@ function renderRangesInto(refs, pane){
           var isRunStart = !pendingDotSpan;
           if (isRunStart){
             var idxP = wordRegistry.length;
-            wordRegistry.push({ w: w, verse: verse });
+            wordRegistry.push({ w: w, verse: verse, run: [w] });
             pendingDotSpan = '<span class="word placeholder-dot' + extraClasses + '" data-idx="' + idxP + '" data-vkey="' + vkey + '">\u2022</span>';
             pendingVkey = vkey;
             pendingIsVerseStart = verseStartPending;
             verseStartPending = false;
           }
+          if (!isRunStart) wordRegistry[wordRegistry.length - 1].run.push(w); // listed in the dot's popover
           var punctBits = '';
           if (w.begQ) punctBits += punctSpan(escapeHtml(stripBracketChars(w.begQ)), vkey);
           if (w.pnc) punctBits += punctSpan(escapeHtml(stripBracketChars(w.pnc)), vkey);
@@ -10028,9 +10034,10 @@ function renderWordsCellHtml(words, verse, wordRegistry, footnotes, translationI
       var isRunStart = !pendingDotSpan;
       if (isRunStart){
         var idxP = wordRegistry.length;
-        wordRegistry.push({ w: w, verse: verse });
+        wordRegistry.push({ w: w, verse: verse, run: [w] });
         pendingDotSpan = '<span class="word placeholder-dot' + extraClasses + '" data-idx="' + idxP + '">\u2022</span>';
       }
+      if (!isRunStart) wordRegistry[wordRegistry.length - 1].run.push(w); // listed in the dot's popover
       var punctBits = '';
       if (w.begQ) punctBits += escapeHtml(stripBracketChars(w.begQ));
       if (w.pnc) punctBits += escapeHtml(stripBracketChars(w.pnc));
@@ -12387,6 +12394,11 @@ function openPopover(el, entry, paneIndex){
   // own greek/translit, at the top of the popover).
   if (w.lexeme && w.lexeme !== w.greek) rows += row('Lemma', escapeHtml(w.lexeme));
   if (w.pronunciation) rows += row('Pronunciation', escapeHtml(w.pronunciation));
+  // One dot stands for a whole run of untranslated words: list them all, each a button that shows its own details.
+  var run = entry.run && entry.run.length > 1 ? entry.run : null;
+  if (run) rows += row('Untranslated words', run.map(function(x, i){
+    return '<button type="button" class="pop-run-word ' + scriptClass(x.lang) + (x === w ? ' current' : '') + '" data-run="' + i + '">' + escapeHtml(x.greek) + '</button>';
+  }).join(' '));
 
   var html = '<button class="popover-close" id="popoverCloseInner" title="Close">×</button>';
   html += '<div class="pop-greek ' + scriptClass(w.lang) + '" dir="' + (isRtlLang(w.lang) ? 'rtl' : 'ltr') + '">' + escapeHtml(w.greek) + '</div>';
@@ -12416,6 +12428,12 @@ function openPopover(el, entry, paneIndex){
 
   popoverBody.innerHTML = html;
   document.getElementById('popoverCloseInner').addEventListener('click', hidePopover);
+  if (run) popoverBody.querySelectorAll('.pop-run-word').forEach(function(b){
+    b.addEventListener('click', function(ev){
+      ev.stopPropagation(); // the button is replaced below, so an outside-click check couldn't place it
+      openPopover(el, { w: run[+b.getAttribute('data-run')], verse: verse, run: run }, paneIndex);
+    });
+  });
   var wordStudyBtn = document.getElementById('popoverWordStudyBtn');
   if (wordStudyBtn) wordStudyBtn.addEventListener('click', function(){ hidePopover(); setWordHighlightAnchor(paneIndex, w); openLexiconSidebar(lookupQuery, w.lexeme, paneIndex); });
   var occurrencesBtn = document.getElementById('popoverOccurrencesBtn');

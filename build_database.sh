@@ -43,6 +43,8 @@ python3 import/import_copyright.py --code SLXX --info-file import/copyright/Swet
 # eng-BrentonM_usfm is built in github.com/riverstudytools/brenton-modernized;
 # update it with that repo's sync-to-river-bible.sh, not by editing it here.
 python3 import/import_usfm.py import/sources/eng-BrentonM_usfm --code BLXXM --name "Brenton Septuagint Modernized" --db bible.sqlite --language "English"
+# Swete's Greek behind each English word (made there too, by modernize/align_brenton_swete.py)
+python3 import/import_interlinear.py import/sources/swete_interlinear.tsv --code BLXXM --swete import/sources/swete_parsed.tsv --translit import/sources/LXX-Swete-1930-master/03-Swete_SBL_transliterations.csv --db bible.sqlite
 python3 import/merge_translations.py --db bible.sqlite --ot BLXXM --nt MSB --code HFB --name "Historic Faith Bible"
 python3 import/import_copyright.py --code HFB --info-file import/copyright/HFB.txt
 python3 import/edit_bible.py --db bible.sqlite --json import/sources/edits.json --load

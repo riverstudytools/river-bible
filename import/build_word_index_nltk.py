@@ -141,7 +141,9 @@ def rebuild_word_index(con):
 
     print("Fetching word-level records across all translations...")
 
-    query = """
+    # words.cont marks a later piece of a word already counted in the verse (see build_db.py).
+    has_cont = any(r[1] == 'cont' for r in con.execute('PRAGMA table_info(words)'))
+    query = f"""
         SELECT
             v.translation_id,
             v.book_id,
@@ -159,6 +161,7 @@ def rebuild_word_index(con):
         JOIN words w ON w.verse_id = v.id
         LEFT JOIN edits e ON e.word_id = w.id
         WHERE w.strong IS NOT NULL AND trim(w.strong) != ''
+          {'AND w.cont IS NULL' if has_cont else ''}
         ORDER BY v.translation_id, b.book_order, v.chapter, v.verse, w.position;
     """
 

@@ -40,7 +40,7 @@ test('references in the real database', { skip: !fs.existsSync(dbPath) && 'no bi
 
   // Matthew's references into the HFB's Septuagint Psalms are renumbered with the Psalms' own table.
   const hfb = refs('HFB', 'matthew', 6, 6);
-  assert.match(psalm(hfb, '145:18').text, /near to all that call upon him/);
+  assert.match(psalm(hfb, '145:18').text, /near to all (?:that|who) call upon him/);
   assert.strictEqual(psalm(hfb, '145:18').chapter, 144);
   assert.match(psalm(hfb, '34:15').text, /eyes of the Lord are over the righteous/);
   // One LXX psalm that is two in English numbering is covered to its end (Psalm 10 = LXX 9:22-39).

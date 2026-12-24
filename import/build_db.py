@@ -76,7 +76,8 @@ CREATE TABLE IF NOT EXISTS words(
     hdg TEXT,
     hdg_type TEXT,
     crossref TEXT,
-    par_classes TEXT
+    par_classes TEXT,
+    cont INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_words_verse ON words(verse_id, position);
 CREATE INDEX IF NOT EXISTS idx_words_strong ON words(strong) WHERE strong IS NOT NULL;
@@ -135,6 +136,13 @@ def ensure_schema(con):
     # just renders as a plain section heading rather than breaking anything.
     if 'hdg_type' not in existing_cols:
         con.execute('ALTER TABLE words ADD COLUMN hdg_type TEXT')
+
+    # Migration: add 'cont'. 1 marks a later piece of an original word that is
+    # already in the verse ("he tends me as A SHEPHERD", one Greek verb). It
+    # still opens the word study popover, but isn't counted as another
+    # occurrence (see build_word_index_nltk.py). Set by import_interlinear.py.
+    if 'cont' not in existing_cols:
+        con.execute('ALTER TABLE words ADD COLUMN cont INTEGER')
 
     n = con.execute('SELECT count(*) FROM books').fetchone()[0]
     if n == 0:

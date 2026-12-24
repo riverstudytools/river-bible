@@ -73,3 +73,5 @@ Aligning verse numbers is done using STEPBible's TVTMS (CC BY 4.0)
 Finding which glosses should be lumped together is done using NLTK's WordNetLemmatizer.
 
 The Swete LXX was parsed using Eliran Wong, J Tauber, Maurice Robinson, etc.
+
+The Greek behind the Historic Faith Bible's Old Testament is Swete's, matched to the English by statistical alignment (eflomal). It is meant as a close guide, not a checked interlinear: some words will be linked to a neighbour's Greek.

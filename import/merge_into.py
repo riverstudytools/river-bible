@@ -3,6 +3,7 @@ import argparse
 import sqlite3
 import sys
 import build_db as db_builder
+from merge_translations import merge_testament_verses
 
 def get_translation_info(con, code):
     row = con.execute('SELECT id, name, language FROM translations WHERE UPPER(code) = UPPER(?)', (code,)).fetchone()
@@ -17,49 +18,6 @@ def clear_testament_verses(con, target_trans_id, testament_code):
         WHERE translation_id = ? 
           AND book_id IN (SELECT id FROM books WHERE testament = ?)
     """, (target_trans_id, testament_code))
-
-def merge_testament_verses(con, source_trans_id, target_trans_id, testament_code):
-    verse_rows = con.execute("""
-        SELECT v.id AS src_verse_id, v.book_id, v.chapter, v.verse
-        FROM verses v
-        JOIN books b ON b.id = v.book_id
-        WHERE v.translation_id = ? AND b.testament = ?
-        ORDER BY b.book_order, v.chapter, v.verse
-    """, (source_trans_id, testament_code)).fetchall()
-
-    if not verse_rows:
-        return 0, 0
-
-    verses_copied = 0
-    words_copied = 0
-
-    for src_verse_id, book_id, chapter, verse in verse_rows:
-        cur = con.execute(
-            'INSERT INTO verses(translation_id, book_id, chapter, verse) VALUES (?,?,?,?)',
-            (target_trans_id, book_id, chapter, verse)
-        )
-        new_verse_id = cur.lastrowid
-        verses_copied += 1
-
-        words = con.execute("""
-            SELECT position, lang, original, translit, parsing, strong, gloss,
-                   beg_q, pnc, end_q, end_text, footnote, hdg, crossref, par_classes
-            FROM words
-            WHERE verse_id = ?
-            ORDER BY position
-        """, (src_verse_id,)).fetchall()
-
-        if words:
-            words_batch = [(new_verse_id, *w) for w in words]
-            con.executemany("""
-                INSERT INTO words(
-                    verse_id, position, lang, original, translit, parsing, strong,
-                    gloss, beg_q, pnc, end_q, end_text, footnote, hdg, crossref, par_classes
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """, words_batch)
-            words_copied += len(words)
-
-    return verses_copied, words_copied
 
 def main():
     parser = argparse.ArgumentParser(description="In-place testament merger")
