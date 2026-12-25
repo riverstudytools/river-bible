@@ -428,7 +428,7 @@ async function createModuleHost(opts) {
     apiVersion: MODULE_API,
     canInstall: !!userDir,
 
-    // Every module found, working or not, for Settings ▸ Modules; the panes
+    // Every module found, working or not, for Preferences ▸ Modules; the panes
     // only use those that are enabled.
     list() {
       const out = [...runners.values()].map((r) => ({

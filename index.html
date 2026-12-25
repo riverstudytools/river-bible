@@ -56,6 +56,7 @@ if (window.electronAPI) document.documentElement.classList.add('electron-app');
   --headerbar-bg:#ebebed;
   --headerbar-border:rgba(0,0,0,.09);
   --view-bg:#ffffff;
+  --dialog-bg:#fafafa;
   --card-border:rgba(0,0,0,.08);
   --fg:#1e1e1e;
   --dim-fg:#6e6e6e;
@@ -102,6 +103,7 @@ html.dark{
   --headerbar-bg:#303030;
   --headerbar-border:rgba(255,255,255,.08);
   --view-bg:#1e1e1e;
+  --dialog-bg:#383838;
   --card-border:rgba(255,255,255,.08);
   --fg:#eeeeec;
   --dim-fg:#9a9996;
@@ -215,15 +217,16 @@ body{
    already uses for "this just happened" feedback. */
 .share-btn.copied{ background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
 
+/* A segmented control, as in Cave Notes: the chosen one is a shade darker, not blue. */
 .btn-group{
   display:flex;
-  border:1px solid var(--card-border);
-  border-radius:var(--radius-btn);
-  overflow:hidden;
+  gap:2px;
+  padding:3px;
+  background:var(--subtle-bg);
+  border-radius:9px;
 }
-.btn-group .btn{ border-radius:0; border:none; padding:6px 10px; }
-.btn-group .btn+.btn{ border-left:1px solid var(--card-border); }
-.btn-group .btn.active{ background:var(--accent); color:var(--accent-fg); }
+.btn-group .btn{ border:none; border-radius:7px; padding:5px 10px; font-weight:500; }
+.btn-group .btn.active{ background:var(--subtle-bg-active); font-weight:700; }
 .menu-row.menu-row-wrap{ flex-wrap:wrap; }
 
 .search-entry{
@@ -1093,7 +1096,7 @@ html.dark .chapter-nav-btn:disabled{ opacity:.22; }
 .module-frame{ flex:1; width:100%; border:0; background:transparent; color-scheme:normal; }
 .module-frame[hidden]{ display:none; }
 
-/* Settings ▸ Modules */
+/* Preferences ▸ Modules */
 .modules-list{ display:flex; flex-direction:column; gap:8px; margin:4px 0 10px; }
 .modules-empty{ color:var(--dim-fg); font-size:.92em; padding:4px 2px; }
 .module-card{ border:1px solid var(--card-border); border-radius:var(--radius-card); background:var(--view-bg); padding:10px 12px; }
@@ -2027,7 +2030,54 @@ h3.section-hdg:first-child{ margin-top:0; }
 .about-meta-row span:last-child{ color:var(--fg); font-weight:600; text-align:right; }
 
 /* ---------- settings overlay ---------- */
-.settings-popover .popover-body{ max-height:80vh; overflow-y:auto; }
+.about-popover.prefs-dialog{ width:min(46rem, 100%); max-width:none; background:var(--dialog-bg); border-radius:14px; }
+.prefs-dialog .popover-body{
+  background:var(--dialog-bg); border-radius:12px; padding:20px 20px 4px;
+  display:flex; flex-direction:column; overflow:hidden;
+  height:min(640px, calc(100vh - 44px)); max-height:none;      /* one size, whichever category is open */
+}
+.prefs-dialog h3{
+  font-family:Cantarell,sans-serif; font-size:calc(19px + var(--mobile-font-bump, 0px)); font-weight:800;
+  text-align:center; margin:0 0 12px; padding:0 34px;
+}
+html.dark .prefs-dialog{ --dim-fg:#b5b4b1; }      /* small gray text on the lighter dialog */
+.prefs-page .settings-import-export, .prefs-page > .prefs-btn{ margin:4px 10px 10px; }
+.prefs-layout{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:11.5rem minmax(0,1fr); gap:18px; }
+.prefs-nav{
+  display:flex; flex-direction:column; gap:2px; align-self:start; max-height:100%; overflow-y:auto;
+  padding:3px; background:var(--subtle-bg); border-radius:9px;
+}
+.prefs-nav button{
+  appearance:none; flex:none; border:0; background:transparent; color:inherit; text-align:left; cursor:pointer;
+  font:500 calc(15px + var(--mobile-font-bump, 0px)) Cantarell,sans-serif; padding:7px 10px; border-radius:7px;
+}
+.prefs-nav button[hidden]{ display:none; }
+.prefs-nav button:hover{ background:var(--subtle-bg-hover); }
+.prefs-nav button[aria-selected="true"]{ background:var(--subtle-bg-active); font-weight:700; }
+.prefs-nav button:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+.prefs-pages{ min-height:0; overflow-y:auto; padding:0 8px 12px 0; }
+.prefs-page:focus{ outline:none; }
+.prefs-page .settings-hint{ margin:4px 10px 10px; font-size:calc(13px + var(--mobile-font-bump, 0px)); line-height:1.4; }
+.prefs-page .settings-section-hdg{ margin:14px 10px 4px; }
+.prefs-dialog .popover-close{ top:10px; right:10px; width:30px; height:30px; font-size:20px; background:transparent; }
+.prefs-dialog .popover-close:hover{ background:var(--subtle-bg-hover); }
+.prefs-dialog .menu-row{ gap:18px; }
+.pref-text{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 220px; }
+.pref-hint{ font-size:calc(13px + var(--mobile-font-bump, 0px)); line-height:1.4; color:var(--dim-fg); font-weight:400; }
+.pref-hint:empty{ display:none; }
+.pref-sub{ margin:0 0 4px 14px; border-left:2px solid var(--card-border); }
+.prefs-preview{
+  font-family:"Source Serif 4","Georgia","Noto Serif",serif; font-size:calc(16px * var(--text-scale)); line-height:1.6;
+  background:var(--view-bg); border:1px solid var(--card-border); border-radius:var(--radius-card);
+  padding:12px 16px; margin:0 0 10px; overflow-wrap:anywhere;
+}
+.prefs-preview p{ margin:0; }
+#prefsCopyPreview{ font-size:calc(16px + var(--mobile-font-bump, 0px)); }
+html:not(.show-no-hebrew) #prefsNoHebrewSample{ display:none; }
+html.red-letter .prefs-red{ color:var(--red-letter); }
+.prefs-value{ min-width:52px; align-self:center; text-align:center; font-size:calc(14px + var(--mobile-font-bump, 0px)); font-variant-numeric:tabular-nums; }
+.btn.prefs-btn{ background:var(--subtle-bg); }
+.btn.prefs-btn:hover{ background:var(--subtle-bg-hover); }
 .settings-section-hdg{
   font-family:Cantarell,sans-serif;
   font-size:calc(12px + var(--mobile-font-bump, 0px));
@@ -2062,7 +2112,7 @@ h3.section-hdg:first-child{ margin-top:0; }
   flex-wrap:wrap;
 }
 
-/* ---------- translation groups (Settings > Translations) ---------- */
+/* ---------- translation groups (Preferences ▸ Translations) ---------- */
 .translation-groups-list{ display:flex; flex-direction:column; gap:10px; margin-bottom:10px; }
 .translation-group-card{
   background:var(--subtle-bg);
@@ -2135,7 +2185,7 @@ p.block.indent1{ margin-left:var(--poetry-step); padding-left:var(--poetry-hang)
 p.block.indent2{ margin-left:calc(var(--poetry-step) * 2); padding-left:var(--poetry-hang); text-indent:calc(-1 * var(--poetry-hang)); }
 p.block.indent1stline{ margin-left:0; text-indent:var(--poetry-step); }
 p.block.indent1stlinered{ margin-left:0; text-indent:var(--poetry-step); }
-/* Passages with no Hebrew behind them (words.no_hebrew), when Settings ▸ "Color Text Not in the Hebrew" is on */
+/* Passages with no Hebrew behind them (words.no_hebrew), when Preferences ▸ Reading ▸ "Color text not in the Hebrew" is on */
 html.show-no-hebrew .no-hebrew:not(.placeholder-dot){ color:var(--no-hebrew-color, var(--nh-blue)); }
 html[data-no-hebrew-color="teal"]{ --no-hebrew-color:var(--nh-teal); }
 html[data-no-hebrew-color="purple"]{ --no-hebrew-color:var(--nh-purple); }
@@ -2409,8 +2459,9 @@ body.printing .apoc-btn, body.printing .apoc-popover{ display:none !important; }
 .menu-row .btn-group .btn{ font-size:calc(14.5px + var(--mobile-font-bump, 0px)); padding:4px 9px; }
 .switch-row{ cursor:pointer; }
 .switch-row:hover{ background:var(--subtle-bg-hover); }
+.switch-row:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
 .switch{
-  width:36px; height:20px;
+  width:42px; height:24px;
   border-radius:999px;
   background:var(--subtle-bg-active);
   position:relative;
@@ -2421,13 +2472,13 @@ body.printing .apoc-btn, body.printing .apoc-popover{ display:none !important; }
 .switch-knob{
   position:absolute;
   top:2px; left:2px;
-  width:16px; height:16px;
+  width:20px; height:20px;
   border-radius:50%;
   background:#fff;
   box-shadow:0 1px 2px rgba(0,0,0,.3);
   transition:transform .15s ease;
 }
-.switch.on .switch-knob{ transform:translateX(16px); }
+.switch.on .switch-knob{ transform:translateX(18px); }
 
 .pop-greek{
   font-family:"Source Serif 4","Georgia","Noto Serif",serif;
@@ -2768,6 +2819,15 @@ mark.doc-quote{ background:rgba(255,200,40,.45); color:inherit; border-radius:2p
      instead, so the option is removed rather than shown disabled. See the
      matching JS guard in applyMobileLayout. */
   #keepSidebarOpenRow, #settingsKeepSidebarOpenRow{ display:none; }
+  /* Preferences fills the screen, with its categories in rows above the page. */
+  #settingsOverlay{ padding:0; }
+  .about-popover.prefs-dialog{ width:100vw; border:0; border-radius:0; box-shadow:none; padding:0; }
+  .prefs-dialog .popover-body{ height:100vh; height:100dvh; padding:14px 12px 0; border-radius:0; }
+  .prefs-dialog .pref-text{ flex-basis:180px; }
+  .prefs-layout{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:10px; }
+  .prefs-nav{ display:grid; grid-template-columns:repeat(4,auto); align-self:stretch; }
+  .prefs-nav button{ text-align:center; padding:10px 4px; font-size:15px; }
+  .prefs-pages{ padding-right:0; }
   .pane.pane-compare .pane-scroll{ padding-left:2px; padding-right:2px; }
   .vg-refline-cell{ display:none; }
 
@@ -3192,186 +3252,186 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
 </div>
 
 
+<!-- Preferences: categories on the left, the chosen one on the right, as in Cave Notes. The ids say "settings",
+     the older name. -->
 <div id="settingsOverlay" class="about-overlay" hidden>
-  <div class="popover about-popover settings-popover" style="position:static;">
+  <div class="popover about-popover prefs-dialog" style="position:static;" role="dialog" aria-modal="true" aria-labelledby="prefsTitle">
     <div class="popover-body">
-      <button class="popover-close" id="settingsCloseBtn" title="Close">×</button>
-      <h3 class="license-title">Settings</h3>
-
-      <div class="menu-row">
-        <span class="menu-row-label">Text Size</span>
-        <div class="btn-group">
-          <button class="btn flat" id="settingsFontDec" title="Decrease text size">A−</button>
-          <button class="btn flat" id="settingsFontInc" title="Increase text size">A+</button>
-        </div>
-      </div>
-
-      <div class="menu-separator"></div>
-
-      <div class="menu-row switch-row" id="settingsDarkRow">
-        <span class="menu-row-label">Dark Mode</span>
-        <span class="switch" id="settingsDarkSwitch"><span class="switch-knob"></span></span>
-      </div>
-      <div class="menu-row switch-row" id="settingsRedRow">
-        <span class="menu-row-label">Words of Christ in Red</span>
-        <span class="switch" id="settingsRedSwitch"><span class="switch-knob"></span></span>
-      </div>
-      <div class="menu-row switch-row" id="settingsNoHebrewRow">
-        <span class="menu-row-label">Color Text Not in the Hebrew</span>
-        <span class="switch" id="settingsNoHebrewSwitch"><span class="switch-knob"></span></span>
-      </div>
-      <div id="settingsNoHebrewDetails" hidden>
-        <div class="menu-row">
-          <span class="menu-row-label">Color</span>
-          <div class="color-swatches" id="settingsNoHebrewColors" role="radiogroup" aria-label="Color for text not in the Hebrew">
+      <button class="popover-close" id="settingsCloseBtn" title="Close" aria-label="Close">×</button>
+      <h3 id="prefsTitle">Preferences</h3>
+      <div class="prefs-layout">
+        <nav class="prefs-nav" id="prefsNav" role="tablist" aria-orientation="vertical" aria-label="Preference categories">
+          <button type="button" role="tab" id="prefsTab-reading" data-prefs="reading" aria-controls="prefsPage-reading">Reading</button>
+          <button type="button" role="tab" id="prefsTab-translations" data-prefs="translations" aria-controls="prefsPage-translations">Translations</button>
+          <button type="button" role="tab" id="prefsTab-sidebar" data-prefs="sidebar" aria-controls="prefsPage-sidebar">Sidebar</button>
+          <button type="button" role="tab" id="prefsTab-copying" data-prefs="copying" aria-controls="prefsPage-copying">Copying</button>
+          <button type="button" role="tab" id="prefsTab-links" data-prefs="links" aria-controls="prefsPage-links">Links</button>
+          <button type="button" role="tab" id="prefsTab-modules" data-prefs="modules" aria-controls="prefsPage-modules">Modules</button>
+          <button type="button" role="tab" id="prefsTab-updates" data-prefs="updates" aria-controls="prefsPage-updates">Updates</button>
+          <button type="button" role="tab" id="prefsTab-backup" data-prefs="backup" aria-controls="prefsPage-backup">Backup</button>
+        </nav>
+        <div class="prefs-pages" id="prefsPages">
+        <section class="prefs-page" role="tabpanel" id="prefsPage-reading" aria-labelledby="prefsTab-reading" tabindex="-1" hidden>
+          <div class="prefs-preview" id="prefsReadingPreview" aria-hidden="true">
+            <p>Jesus said to him, <span class="prefs-red">“I am the way, the truth, and the life.”</span></p>
+            <p class="no-hebrew" id="prefsNoHebrewSample">Blessed are you, O Lord God of our fathers.</p>
+          </div>
+          <div class="menu-row">
+            <span class="pref-text"><span class="menu-row-label">Text size</span></span>
+            <div class="btn-group">
+              <button type="button" class="btn flat" id="settingsFontDec" title="Decrease text size" aria-label="Smaller text">A−</button>
+              <output class="prefs-value" id="settingsFontValue" aria-live="polite">100%</output>
+              <button type="button" class="btn flat" id="settingsFontInc" title="Increase text size" aria-label="Larger text">A+</button>
+            </div>
+          </div>
+          <div class="menu-row switch-row" id="settingsDarkRow">
+            <span class="pref-text"><span class="menu-row-label">Dark mode</span></span>
+            <span class="switch" id="settingsDarkSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div class="menu-row switch-row" id="settingsRedRow">
+            <span class="pref-text"><span class="menu-row-label">Words of Christ in red</span></span>
+            <span class="switch" id="settingsRedSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div class="menu-row switch-row" id="settingsNoHebrewRow">
+            <span class="pref-text"><span class="menu-row-label">Color text not in the Hebrew</span><span class="pref-hint">Passages found only in the Greek Old Testament, such as the additions to Esther and Daniel. Works in the Historic Faith Bible.</span></span>
+            <span class="switch" id="settingsNoHebrewSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div id="settingsNoHebrewDetails" class="pref-sub" hidden>
+            <div class="menu-row">
+              <span class="menu-row-label">Color</span>
+              <div class="color-swatches" id="settingsNoHebrewColors" role="radiogroup" aria-label="Color for text not in the Hebrew">
             <button type="button" class="color-swatch" data-color="blue" style="--swatch:var(--nh-blue)" role="radio" aria-label="Blue" title="Blue"></button>
             <button type="button" class="color-swatch" data-color="teal" style="--swatch:var(--nh-teal)" role="radio" aria-label="Teal" title="Teal"></button>
             <button type="button" class="color-swatch" data-color="purple" style="--swatch:var(--nh-purple)" role="radio" aria-label="Purple" title="Purple"></button>
             <button type="button" class="color-swatch" data-color="orange" style="--swatch:var(--nh-orange)" role="radio" aria-label="Orange" title="Orange"></button>
             <button type="button" class="color-swatch" data-color="gray" style="--swatch:var(--nh-gray)" role="radio" aria-label="Gray" title="Gray"></button>
           </div>
-        </div>
-        <p class="settings-hint">Marks passages of the Greek Old Testament that have no counterpart in the Hebrew, such as the additions to Esther and Daniel. Works in the Historic Faith Bible.</p>
-      </div>
-      <div class="menu-row switch-row" id="settingsKeepSidebarOpenRow">
-        <span class="menu-row-label">Keep Sidebar Open</span>
-        <span class="switch" id="settingsKeepSidebarOpenSwitch"><span class="switch-knob"></span></span>
-      </div>
-
-      <div class="menu-separator"></div>
-
-      <div class="menu-row" id="settingsDefaultTranslationRow">
-        <span class="menu-row-label">Default Translation</span>
-        <div class="translation-picker" id="settingsDefaultTranslationPicker">
+            </div>
+          </div>
+        </section>
+        <section class="prefs-page" role="tabpanel" id="prefsPage-translations" aria-labelledby="prefsTab-translations" tabindex="-1" hidden>
+          <div class="menu-row" id="settingsDefaultTranslationRow">
+            <span class="pref-text"><span class="menu-row-label">Default translation</span><span class="pref-hint">New tabs open with this one.</span></span>
+            <div class="translation-picker" id="settingsDefaultTranslationPicker">
           <span class="translation-select translation-picker-code" id="settingsDefaultTranslationPickerCode">—</span>
           <select id="settingsDefaultTranslationSelect" class="translation-picker-native" disabled title="Translation new tabs open with">
             <option value="" disabled selected>Loading...</option>
           </select>
+            </div>
+          </div>
+          <h4 class="settings-section-hdg">Groups in the translation menus</h4>
+          <p class="settings-hint">Drag a translation to reorder it, or drag a group by its handle. A translation can be in more than one group.</p>
+          <div id="translationGroupsList" class="translation-groups-list"></div>
+          <button type="button" class="btn prefs-btn" id="addTranslationGroupBtn">New Group…</button>
+        </section>
+        <section class="prefs-page" role="tabpanel" id="prefsPage-sidebar" aria-labelledby="prefsTab-sidebar" tabindex="-1" hidden>
+          <div class="menu-row switch-row" id="settingsKeepSidebarOpenRow">
+            <span class="pref-text"><span class="menu-row-label">Keep sidebar open</span><span class="pref-hint">The search and word study sidebar stays beside the text.</span></span>
+            <span class="switch" id="settingsKeepSidebarOpenSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div class="menu-row menu-row-wrap" id="settingsRelatedWordsRow">
+            <span class="pref-text"><span class="menu-row-label">Show related words</span><span class="pref-hint">Where that switch starts each time you look up a word.</span></span>
+            <div class="btn-group" id="settingsRelatedWordsGroup" role="radiogroup" aria-label="Show related words by default">
+              <button type="button" class="btn flat" data-related="off" role="radio" aria-checked="true">Off</button>
+              <button type="button" class="btn flat" data-related="on" role="radio" aria-checked="false">On</button>
+              <button type="button" class="btn flat" data-related="remember" role="radio" aria-checked="false">As I left it</button>
+            </div>
+          </div>
+        </section>
+        <section class="prefs-page" role="tabpanel" id="prefsPage-copying" aria-labelledby="prefsTab-copying" tabindex="-1" hidden>
+          <p class="settings-hint">Copied verses will look like this:</p>
+          <div class="prefs-preview" id="prefsCopyPreview" aria-live="polite"></div>
+          <div class="menu-row switch-row" id="settingsCopyVerseNumsRow">
+            <span class="pref-text"><span class="menu-row-label">Verse numbers</span></span>
+            <span class="switch" id="settingsCopyVerseNumsSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div class="menu-row switch-row" id="settingsCopyQuotesRow">
+            <span class="pref-text"><span class="menu-row-label">Quotation marks</span><span class="pref-hint">Quotation marks already in the text change to the inner kind (“ ” becomes ‘ ’).</span></span>
+            <span class="switch" id="settingsCopyQuotesSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div class="menu-row switch-row" id="settingsCopyRefRow">
+            <span class="pref-text"><span class="menu-row-label">Reference</span></span>
+            <span class="switch" id="settingsCopyRefSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div class="menu-row switch-row" id="settingsCopyCodeRow">
+            <span class="pref-text"><span class="menu-row-label">Translation</span></span>
+            <span class="switch" id="settingsCopyCodeSwitch"><span class="switch-knob"></span></span>
+          </div>
+        </section>
+        <section class="prefs-page" role="tabpanel" id="prefsPage-links" aria-labelledby="prefsTab-links" tabindex="-1" hidden>
+          <div class="menu-row switch-row" id="settingsOpenLinksRow">
+            <span class="pref-text"><span class="menu-row-label" id="settingsOpenLinksLabel">Open shared links in the River app</span><span class="pref-hint" id="settingsOpenLinksHint"></span></span>
+            <span class="switch" id="settingsOpenLinksSwitch"><span class="switch-knob"></span></span>
+          </div>
+          <div class="settings-import-export" id="settingsLinksButtons" hidden>
+            <button type="button" class="btn prefs-btn" id="settingsLinksSetupBtn" hidden>Set Up My Browser</button>
+            <button type="button" class="btn prefs-btn" id="settingsLinksAndroidBtn" hidden>Android Link Settings</button>
+          </div>
+          <!-- Apps only: the website always links to its own domain. -->
+          <div id="settingsShareSection" hidden>
+            <div class="menu-row menu-row-wrap" id="settingsShareDomainRow">
+              <label class="pref-text" for="settingsShareDomainInput"><span class="menu-row-label">Website for shared links</span><span class="pref-hint">The Share button links to this website. Leave it blank for earlychristianbible.org.</span></label>
+              <input type="text" id="settingsShareDomainInput" class="settings-text-input" placeholder="earlychristianbible.org" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+          </div>
+        </section>
+        <section class="prefs-page" role="tabpanel" id="prefsPage-modules" aria-labelledby="prefsTab-modules" tabindex="-1" hidden>
+          <p class="settings-hint" id="settingsModulesHint"></p>
+          <div id="settingsModulesList" class="modules-list" aria-live="polite"></div>
+      <!-- Electron only: on the website the site's administrator installs modules. -->
+      <div id="settingsModulesInstall" hidden>
+        <div class="menu-row menu-row-wrap">
+          <label class="menu-row-label" for="settingsModuleUrlInput">Install from address</label>
+          <input type="text" id="settingsModuleUrlInput" class="settings-text-input" placeholder="https://…/module.tar.gz" autocomplete="off" autocapitalize="off" spellcheck="false">
         </div>
+        <div class="settings-import-export">
+          <button type="button" class="btn prefs-btn" id="settingsModuleUrlBtn">Install</button>
+          <button type="button" class="btn prefs-btn" id="settingsModuleFileBtn">Install from File…</button>
+          <button type="button" class="btn prefs-btn" id="settingsModuleFolderBtn">Open Modules Folder</button>
+        </div>
+        <p class="settings-hint module-install-status" id="settingsModuleStatus" aria-live="polite"></p>
       </div>
-
-      <div class="menu-separator"></div>
-
-      <div class="settings-section-hdg">Word Study</div>
-      <div class="menu-row menu-row-wrap" id="settingsRelatedWordsRow">
-        <span class="menu-row-label">Related Words</span>
-        <div class="btn-group" id="settingsRelatedWordsGroup" role="radiogroup" aria-label="Show related words by default">
-          <button type="button" class="btn flat" data-related="off" role="radio" aria-checked="true">Off</button>
-          <button type="button" class="btn flat" data-related="on" role="radio" aria-checked="false">On</button>
-          <button type="button" class="btn flat" data-related="remember" role="radio" aria-checked="false">Remember last</button>
-        </div>
-      </div>
-      <p class="settings-hint">Whether “Show related words” in the Dictionary and Occurrences panes starts switched on or off each time you look up a word — or picks up however you last left it.</p>
-
-      <div class="menu-separator"></div>
-
-      <!-- Electron only: the website always links to its own domain, so this whole block stays hidden there. -->
-      <div id="settingsShareSection" hidden>
-        <div class="settings-section-hdg">Sharing</div>
-        <div class="menu-row menu-row-wrap" id="settingsShareDomainRow">
-          <label class="menu-row-label" for="settingsShareDomainInput">Website Domain</label>
-          <input type="text" id="settingsShareDomainInput" class="settings-text-input" placeholder="earlychristianbible.org" autocomplete="off" autocapitalize="off" spellcheck="false">
-        </div>
-        <p class="settings-hint">The Share button copies a link to the passage on this website. Leave it blank to use earlychristianbible.org.</p>
-
-        <div class="menu-separator"></div>
-      </div>
-
-      <!-- Every version, worded for each: see OPEN IN THE APP. -->
-      <div id="settingsLinksSection">
-        <div class="settings-section-hdg">Links</div>
-        <div class="menu-row switch-row" id="settingsOpenLinksRow">
-          <span class="menu-row-label" id="settingsOpenLinksLabel">Open Shared Links in the River App</span>
-          <span class="switch" id="settingsOpenLinksSwitch"><span class="switch-knob"></span></span>
-        </div>
-        <p class="settings-hint" id="settingsOpenLinksHint"></p>
-        <div class="settings-import-export" id="settingsLinksButtons" hidden>
-          <button type="button" class="btn flat" id="settingsLinksSetupBtn" hidden>Set Up My Browser</button>
-          <button type="button" class="btn flat" id="settingsLinksAndroidBtn" hidden>Android Link Settings</button>
-        </div>
-
-        <div class="menu-separator"></div>
-      </div>
-
-      <!-- Desktop and Android apps only: the website is always current, so this block stays hidden there. -->
-      <div id="settingsUpdatesSection" hidden>
-        <div class="settings-section-hdg">Updates</div>
-        <div class="menu-row menu-row-wrap" id="settingsUpdateModeRow">
-          <span class="menu-row-label">Check for Updates</span>
+        </section>
+        <section class="prefs-page" role="tabpanel" id="prefsPage-updates" aria-labelledby="prefsTab-updates" tabindex="-1" hidden>
+          <!-- Desktop and Android apps only: the website is always current, so its category stays hidden there. -->
+          <div id="settingsUpdatesSection" hidden>
+          <div class="menu-row menu-row-wrap" id="settingsUpdateModeRow">
+          <span class="menu-row-label">Check for updates</span>
           <div class="btn-group" id="settingsUpdateModeGroup" role="radiogroup" aria-label="How River checks for updates">
-            <button type="button" class="btn flat" data-update-mode="github" role="radio" aria-checked="true">GitHub Releases</button>
+            <button type="button" class="btn flat" data-update-mode="github" role="radio" aria-checked="true">GitHub</button>
             <button type="button" class="btn flat" data-update-mode="custom" role="radio" aria-checked="false">Custom page</button>
             <button type="button" class="btn flat" data-update-mode="off" role="radio" aria-checked="false">Never</button>
           </div>
         </div>
         <div class="menu-row menu-row-wrap" id="settingsUpdateUrlRow" hidden>
-          <label class="menu-row-label" for="settingsUpdateUrlInput">Release Page</label>
+          <label class="menu-row-label" for="settingsUpdateUrlInput">Release page</label>
           <input type="text" id="settingsUpdateUrlInput" class="settings-text-input" placeholder="https://github.com/owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false">
         </div>
         <p class="settings-hint" id="settingsUpdateHint">River checks its GitHub Releases when it starts and downloads new versions in the background. They install when you close River, so the next start is the new version.</p>
         <div class="settings-import-export">
-          <button type="button" class="btn flat" id="settingsUpdateCheckBtn">Check Now</button>
-          <button type="button" class="btn flat" id="settingsUpdateInstallBtn" hidden>Install</button>
+          <button type="button" class="btn prefs-btn" id="settingsUpdateCheckBtn">Check Now</button>
+          <button type="button" class="btn prefs-btn" id="settingsUpdateInstallBtn" hidden>Install</button>
           <span class="settings-hint" id="settingsUpdateStatus" aria-live="polite"></span>
         </div>
-        <p class="settings-hint" id="settingsUpdateAppImageNote">Updating works in the AppImage version only.</p>
-
-        <div class="menu-separator"></div>
-      </div>
-
-      <div class="settings-section-hdg">Modules</div>
-      <p class="settings-hint" id="settingsModulesHint">Add-ons such as the Church Fathers. Switch one off to hide its sidebar tab on this device.</p>
-      <div id="settingsModulesList" class="modules-list" aria-live="polite"></div>
-      <!-- Electron only: on the website the site's administrator installs modules. -->
-      <div id="settingsModulesInstall" hidden>
-        <div class="menu-row menu-row-wrap">
-          <label class="menu-row-label" for="settingsModuleUrlInput">Install from Address</label>
-          <input type="text" id="settingsModuleUrlInput" class="settings-text-input" placeholder="https://…/module.tar.gz" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <p class="settings-hint" id="settingsUpdateAppImageNote">Updating works in the AppImage version only.</p>
+          </div>
+        </section>
+        <section class="prefs-page" role="tabpanel" id="prefsPage-backup" aria-labelledby="prefsTab-backup" tabindex="-1" hidden>
+          <div class="menu-row">
+            <span class="pref-text"><span class="menu-row-label">Save your preferences</span><span class="pref-hint">A file you can keep, or bring to another computer.</span></span>
+            <button type="button" class="btn prefs-btn" id="settingsExportBtn">Export…</button>
+          </div>
+          <div class="menu-row">
+            <span class="pref-text"><span class="menu-row-label">Load preferences</span><span class="pref-hint">Replaces what you have now with the ones in a file.</span></span>
+            <button type="button" class="btn prefs-btn" id="settingsImportBtn">Import…</button>
+            <input type="file" id="settingsImportFile" accept="application/json,.json" hidden>
+          </div>
+          <div class="menu-row">
+            <span class="pref-text"><span class="menu-row-label">Start over</span><span class="pref-hint">Puts every preference back to how River came.</span></span>
+            <button type="button" class="btn prefs-btn" id="settingsRestoreDefaultsBtn">Restore…</button>
+          </div>
+        </section>
         </div>
-        <div class="settings-import-export">
-          <button type="button" class="btn flat" id="settingsModuleUrlBtn">Install</button>
-          <button type="button" class="btn flat" id="settingsModuleFileBtn">Install from File…</button>
-          <button type="button" class="btn flat" id="settingsModuleFolderBtn">Open Modules Folder</button>
-        </div>
-        <p class="settings-hint module-install-status" id="settingsModuleStatus" aria-live="polite"></p>
-      </div>
-
-      <div class="menu-separator"></div>
-
-      <div class="settings-section-hdg">Translations</div>
-      <p class="settings-hint">Arrange translations into groups — drag a translation chip to reorder it within its group, or drag a group's handle to reorder the groups themselves. Groups appear in this order in every translation dropdown, and a translation can belong to more than one group at once (e.g. a favorite Old Testament text).</p>
-      <div id="translationGroupsList" class="translation-groups-list"></div>
-      <button type="button" class="btn flat" id="addTranslationGroupBtn">+ New Group…</button>
-
-      <div class="menu-separator"></div>
-
-      <div class="settings-section-hdg">Copying Bible Text</div>
-      <div class="menu-row switch-row" id="settingsCopyVerseNumsRow">
-        <span class="menu-row-label">Include Verse Numbers</span>
-        <span class="switch" id="settingsCopyVerseNumsSwitch"><span class="switch-knob"></span></span>
-      </div>
-      <div class="menu-row switch-row" id="settingsCopyQuotesRow">
-        <span class="menu-row-label">Wrap in Quotation Marks</span>
-        <span class="switch" id="settingsCopyQuotesSwitch"><span class="switch-knob"></span></span>
-      </div>
-      <div class="menu-row switch-row" id="settingsCopyRefRow">
-        <span class="menu-row-label">Include Reference</span>
-        <span class="switch" id="settingsCopyRefSwitch"><span class="switch-knob"></span></span>
-      </div>
-      <div class="menu-row switch-row" id="settingsCopyCodeRow">
-        <span class="menu-row-label">Include Translation Code</span>
-        <span class="switch" id="settingsCopyCodeSwitch"><span class="switch-knob"></span></span>
-      </div>
-      <p class="settings-hint">When wrapping in quotation marks, any quotation marks already in the copied text are shifted in one nesting level (“” → ‘’) so they read correctly as a quote-within-a-quote.</p>
-
-      <div class="menu-separator"></div>
-
-      <div class="settings-section-hdg">Backup</div>
-      <div class="settings-import-export">
-        <button type="button" class="btn flat" id="settingsExportBtn">Export Settings…</button>
-        <button type="button" class="btn flat" id="settingsImportBtn">Import Settings…</button>
-        <button type="button" class="btn flat" id="settingsRestoreDefaultsBtn">Restore Default Settings</button>
-        <input type="file" id="settingsImportFile" accept="application/json,.json" hidden>
       </div>
     </div>
   </div>
@@ -3392,7 +3452,7 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
   <div class="popover-arrow" id="menuPopoverArrow"></div>
   <div class="popover-body menu-body">
     <div class="menu-row">
-      <span class="menu-row-label">Text Size</span>
+      <span class="menu-row-label">Text size</span>
       <div class="btn-group">
         <button class="btn flat" id="fontDecMenu" title="Decrease text size">A−</button>
         <button class="btn flat" id="fontIncMenu" title="Increase text size">A+</button>
@@ -3402,22 +3462,22 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
     <div class="menu-separator"></div>
 
     <div class="menu-row switch-row" id="darkRow">
-      <span class="menu-row-label">Dark Mode</span>
+      <span class="menu-row-label">Dark mode</span>
       <span class="switch" id="darkSwitch"><span class="switch-knob"></span></span>
     </div>
     <div class="menu-row switch-row" id="redRow">
-      <span class="menu-row-label">Words of Christ in Red</span>
+      <span class="menu-row-label">Words of Christ in red</span>
       <span class="switch" id="redSwitch"><span class="switch-knob"></span></span>
     </div>
     <div class="menu-row switch-row" id="keepSidebarOpenRow">
-      <span class="menu-row-label">Keep Sidebar Open</span>
+      <span class="menu-row-label">Keep sidebar open</span>
       <span class="switch" id="keepSidebarOpenSwitch"><span class="switch-knob"></span></span>
     </div>
 
     <div class="menu-separator"></div>
 
     <div class="menu-row" id="defaultTranslationRow">
-      <span class="menu-row-label">Default Translation</span>
+      <span class="menu-row-label">Default translation</span>
       <div class="translation-picker" id="defaultTranslationPicker">
         <span class="translation-select translation-picker-code" id="defaultTranslationPickerCode">—</span>
         <select id="defaultTranslationSelect" class="translation-picker-native" disabled title="Translation new tabs open with">
@@ -3430,7 +3490,7 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
 
     <button type="button" class="menu-item" id="settingsMenuItem">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6v1.6M8 12.8v1.6M14.4 8h-1.6M3.2 8H1.6M12.4 3.6l-1.13 1.13M4.73 11.27L3.6 12.4M12.4 12.4l-1.13-1.13M4.73 4.73L3.6 3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-      <span>Settings…</span>
+      <span>Preferences…</span>
     </button>
     <button type="button" class="menu-item" id="aboutMenuItem">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="5" r="0.9" fill="currentColor"/></svg>
@@ -3465,13 +3525,13 @@ var state = {
   // own to use). On the website this setting is ignored and hidden — links use the site's own origin.
   // See shareOrigin / normalizeShareDomain.
   shareDomain: 'earlychristianbible.org',
-  // Settings ▸ Links (see OPEN IN THE APP): in the apps, whether River links open in the app (default on);
+  // Preferences ▸ Links (see OPEN IN THE APP): in the apps, whether River links open in the app (default on);
   // on the website, whether a shared link is handed to the River app (default off).
   openLinksInApp: null,
   // Desktop (updater.js) and Android (android-client.js). 'github' (default) | 'custom' | 'off'; updateUrl is used by 'custom'.
   updateMode: 'github',
   updateUrl: '',
-  disabledModules: [],      // module ids switched off in Settings ▸ Modules
+  disabledModules: [],      // module ids switched off in Preferences ▸ Modules
   tabs: [],              // open tabs, in tab-strip display order
   mru: [],               // tab ids, most-recently-used first (drives the alt-tab-style switcher)
   focusedPaneIndex: 0,    // which pane the search box / nav buttons / keyboard shortcuts act on
@@ -5764,7 +5824,7 @@ function fetchModuleList(){
 }
 
 // Whether a module's panes should show: it's running (or starting) and not
-// switched off in Settings ▸ Modules. On the desktop a switched-off module
+// switched off in Preferences ▸ Modules. On the desktop a switched-off module
 // isn't running at all; on the website it still runs for other visitors and
 // is just hidden here.
 function moduleIsRunning(m){
@@ -7460,7 +7520,7 @@ async function ensureLexFamilyLoaded(paneIndex){
 function normalizeUpdateMode(v){ return (v === 'custom' || v === 'off') ? v : 'github'; }
 function normalizeRelatedWordsDefault(v){ return (v === 'on' || v === 'remember') ? v : 'off'; }
 
-// Where the "Show related words" switch starts each time a new word is looked up (Settings ▸ Word Study).
+// Where the "Show related words" switch starts each time a new word is looked up (Preferences ▸ Sidebar).
 function initialRelatedWordsOn(){
   if (state.relatedWordsDefault === 'on') return true;
   if (state.relatedWordsDefault === 'remember') return !!state.relatedWordsLast;
@@ -7946,7 +8006,7 @@ function handleOccFamilyClick(paneIndex, el){
   var act = el.getAttribute('data-family');
   if (act === 'toggle'){
     pane.occFamilyOn = !pane.occFamilyOn;
-    // Remembered for Settings ▸ Word Study ▸ Related Words ▸ "Remember last".
+    // Remembered for Preferences ▸ Sidebar ▸ Related Words ▸ "As I left it".
     state.relatedWordsLast = pane.occFamilyOn;
     scheduleSaveSettings();
     if (pane.occFamilyOn && !lexMode) ensureOccFamilyLoaded(paneIndex);
@@ -12228,20 +12288,15 @@ function cleanCopiedContainerText(container){
 // Applies the quote-wrapping and citation-append copy settings (see
 // state.copyInclude* / the Settings dialog) — shared by both copy paths.
 function finalizeCopyText(text, pane, verses){
+  var citeTab = getTab(pane.tabId);
+  var citeInfo = citeTab && findTranslationInfo(citeTab.translationId || state.activeTranslationId);
+  return decorateCopyText(text, computeSelectionReference(pane, verses), citeInfo && citeInfo.code);
+}
+// Also makes the sample in Preferences ▸ Copying.
+function decorateCopyText(text, reference, code){
   if (state.copyIncludeQuotes) text = '\u201c' + swapQuoteNesting(text) + '\u201d';
-
-  var citationParts = [];
-  if (state.copyIncludeReference){
-    var refText = computeSelectionReference(pane, verses);
-    if (refText) citationParts.push(refText);
-  }
-  if (state.copyIncludeTranslationCode){
-    var citeTab = getTab(pane.tabId);
-    var citeInfo = citeTab && findTranslationInfo(citeTab.translationId || state.activeTranslationId);
-    if (citeInfo) citationParts.push(citeInfo.code);
-  }
-  if (citationParts.length) text += ' (' + citationParts.join(', ') + ')';
-  return text;
+  var citation = [state.copyIncludeReference && reference, state.copyIncludeTranslationCode && code].filter(Boolean);
+  return citation.length ? text + ' (' + citation.join(', ') + ')' : text;
 }
 
 // Builds clipboard text from a pane's click-selected verses (see
@@ -12676,7 +12731,28 @@ function checkMobileLayout(){ applyMobileLayout(window.innerWidth <= MOBILE_BREA
 checkMobileLayout();
 window.addEventListener('resize', checkMobileLayout);
 
-function setSwitch(el, on){ el.classList.toggle('on', !!on); }
+function setSwitch(el, on){
+  el.classList.toggle('on', !!on);
+  var row = el.closest('.switch-row');
+  if (row) row.setAttribute('aria-checked', on ? 'true' : 'false');
+}
+// A row with a switch is one control: the whole row takes the click, and Tab, Space and Enter work on it too.
+Array.prototype.forEach.call(document.querySelectorAll('.switch-row'), function(row){
+  var label = row.querySelector('.menu-row-label'), hint = row.querySelector('.pref-hint');
+  row.setAttribute('role', 'switch');
+  row.setAttribute('tabindex', '0');
+  if (!label.id) label.id = row.id + 'Label';
+  row.setAttribute('aria-labelledby', label.id);
+  if (hint){
+    if (!hint.id) hint.id = row.id + 'Hint';
+    row.setAttribute('aria-describedby', hint.id);
+  }
+  row.addEventListener('keydown', function(e){
+    if (e.target !== row || (e.key !== ' ' && e.key !== 'Enter')) return;
+    e.preventDefault();
+    row.click();
+  });
+});
 
 // Reflect the classes already set on <html> (dark mode on by default,
 // red-letter text off by default) into the switch UI at startup.
@@ -12719,7 +12795,12 @@ function positionMenuPopover(){
 menuBtn.addEventListener('click', function(e){ e.stopPropagation(); toggleMenuPopover(); });
 
 
-function applyFontScale(){ document.documentElement.style.setProperty('--text-scale', state.fontScale.toFixed(2)); pushModuleTheme(); }
+function applyFontScale(){
+  document.documentElement.style.setProperty('--text-scale', state.fontScale.toFixed(2));
+  // shown as steps of 10% from River's own size (1.05)
+  document.getElementById('settingsFontValue').textContent = (100 + Math.round((state.fontScale - 1.05) * 10) * 10) + '%';
+  pushModuleTheme();
+}
 function incFontScale(){ state.fontScale = Math.min(1.6, state.fontScale + 0.1); applyFontScale(); scheduleSaveSettings(); }
 function decFontScale(){ state.fontScale = Math.max(0.75, state.fontScale - 0.1); applyFontScale(); scheduleSaveSettings(); }
 fontIncMenu.addEventListener('click', incFontScale);
@@ -12743,7 +12824,7 @@ function setRedLetter(isRed){
   setSwitch(settingsRedSwitch, isRed);
   scheduleSaveSettings();
 }
-// Settings ▸ Color Text Not in the Hebrew: the words are always tagged .no-hebrew, so this only flips CSS.
+// Preferences ▸ Reading ▸ Color text not in the Hebrew: the words are always tagged .no-hebrew, so this only flips CSS.
 var NO_HEBREW_COLORS = ['blue', 'teal', 'purple', 'orange', 'gray'];
 function setNoHebrew(on, color){
   var root = document.documentElement;
@@ -13026,15 +13107,67 @@ var settingsOverlay = document.getElementById('settingsOverlay');
 var settingsCloseBtn = document.getElementById('settingsCloseBtn');
 var settingsMenuItem = document.getElementById('settingsMenuItem');
 
+var prefsNav = document.getElementById('prefsNav');
+var prefsCategory = 'reading';      // reopens where it was, until River is closed
+var prefsReturnFocus = null;
+function prefsTabs(){ return Array.prototype.filter.call(prefsNav.children, function(b){ return !b.hidden; }); }
+function showPrefsCategory(name){
+  var tabs = prefsTabs();
+  if (!tabs.some(function(b){ return b.getAttribute('data-prefs') === name; })) name = tabs[0].getAttribute('data-prefs');
+  prefsCategory = name;
+  Array.prototype.forEach.call(prefsNav.children, function(b){
+    var on = b.getAttribute('data-prefs') === name;
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+    document.getElementById('prefsPage-' + b.getAttribute('data-prefs')).hidden = !on;
+  });
+  document.getElementById('prefsPages').scrollTop = 0;
+}
+prefsNav.addEventListener('click', function(e){
+  var b = e.target.closest('[data-prefs]');
+  if (b) showPrefsCategory(b.getAttribute('data-prefs'));
+});
+prefsNav.addEventListener('keydown', function(e){
+  var tabs = prefsTabs(), at = tabs.indexOf(document.activeElement), to;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') to = (at + 1) % tabs.length;
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') to = (at - 1 + tabs.length) % tabs.length;
+  else if (e.key === 'Home') to = 0;
+  else if (e.key === 'End') to = tabs.length - 1;
+  else return;
+  e.preventDefault();
+  showPrefsCategory(tabs[to].getAttribute('data-prefs'));
+  tabs[to].focus();
+});
+
 function openSettingsOverlay(){
   hideMenuPopover();
   syncCopySettingSwitches();
   renderTranslationGroupsSettings();
   renderModulesSettings();
+  setSwitch(settingsDarkSwitch, document.documentElement.classList.contains('dark'));
+  document.getElementById('prefsTab-updates').hidden = document.getElementById('settingsUpdatesSection').hidden;
+  showPrefsCategory(prefsCategory);
+  if (settingsOverlay.hidden) prefsReturnFocus = document.activeElement;
   settingsOverlay.hidden = false;
+  document.getElementById('prefsTab-' + prefsCategory).focus();
   refreshModules([]);   // statuses may have changed since (a module started, failed or was restarted)
 }
-function closeSettingsOverlay(){ settingsOverlay.hidden = true; }
+function closeSettingsOverlay(){
+  settingsOverlay.hidden = true;
+  if (prefsReturnFocus && prefsReturnFocus.isConnected) prefsReturnFocus.focus();
+  prefsReturnFocus = null;
+}
+// Tab stays inside the dialog while it is open.
+settingsOverlay.addEventListener('keydown', function(e){
+  if (e.key !== 'Tab') return;
+  var all = Array.prototype.filter.call(settingsOverlay.querySelectorAll('button, input, select, a[href], [tabindex="0"]'), function(el){
+    return el.tabIndex >= 0 && !el.disabled && el.getClientRects().length;
+  });
+  var edge = e.shiftKey ? all[0] : all[all.length - 1];
+  if (document.activeElement !== edge) return;
+  e.preventDefault();
+  (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+});
 settingsMenuItem.addEventListener('click', openSettingsOverlay);
 settingsCloseBtn.addEventListener('click', closeSettingsOverlay);
 settingsOverlay.addEventListener('click', function(e){
@@ -13065,8 +13198,10 @@ function syncCopySettingSwitches(){
   setSwitch(settingsCopyQuotesSwitch, state.copyIncludeQuotes);
   setSwitch(settingsCopyRefSwitch, state.copyIncludeReference);
   setSwitch(settingsCopyCodeSwitch, state.copyIncludeTranslationCode);
+  document.getElementById('prefsCopyPreview').textContent = decorateCopyText(
+    (state.copyIncludeVerseNumbers ? '6 ' : '') + 'Jesus said to him, \u201cI am the way, the truth, and the life.\u201d', 'John 14:6', 'WEB');
 }
-// Settings ▸ Word Study ▸ Related Words: whether "Show related words" starts off, on, or as last left.
+// Preferences ▸ Sidebar ▸ Related Words: whether "Show related words" starts off, on, or as last left.
 var settingsRelatedWordsGroup = document.getElementById('settingsRelatedWordsGroup');
 function syncRelatedWordsSetting(){
   Array.prototype.forEach.call(settingsRelatedWordsGroup.querySelectorAll('[data-related]'), function(b){
@@ -13084,7 +13219,7 @@ settingsRelatedWordsGroup.addEventListener('click', function(e){
 });
 syncRelatedWordsSetting();
 
-// Settings ▸ Sharing ▸ Website Domain (desktop and Android only — the section is never revealed on the website,
+// Preferences ▸ Links ▸ Website Domain (desktop and Android only — the section is never revealed on the website,
 // and shareOrigin ignores the setting there).
 var settingsShareSection = document.getElementById('settingsShareSection');
 var settingsShareDomainInput = document.getElementById('settingsShareDomainInput');
@@ -13129,7 +13264,7 @@ function syncOpenLinksSetting(){
   if (window.riverAndroid){
     hint = 'Links to ' + DEFAULT_SHARE_DOMAIN + ' open here instead of in the browser. If they still open in the browser, allow them under Android Link Settings ▸ Open supported links.';
   } else if (window.electronAPI){
-    hint = 'Passage links on ' + linkDomainLabel() + ' open here instead of in the browser. Set Up My Browser opens the website and switches on its “Open Shared Links in the River App” setting; your browser may ask once whether to open River.' +
+    hint = 'Passage links on ' + linkDomainLabel() + ' open here instead of in the browser. Set Up My Browser opens the website and switches on its “Open shared links in the River app” preference; your browser may ask once whether to open River.' +
       (desktopLinksSupported ? '' : ' Works in the AppImage version only.');
   } else {
     hint = 'For a computer or phone with the River app: a shared passage link that opens here also opens in the app. If the app doesn’t open, the passage stays here.';
@@ -13152,8 +13287,8 @@ function setOpenLinksInApp(value){
   }
   if (window.riverAndroid && window.riverAndroid.setOpenLinks) window.riverAndroid.setOpenLinks(on);
 }
-if (!IS_RIVER_APP) document.getElementById('settingsOpenLinksLabel').textContent = 'Open Shared Links in the River App';
-else document.getElementById('settingsOpenLinksLabel').textContent = 'Open River Links in This App';
+if (!IS_RIVER_APP) document.getElementById('settingsOpenLinksLabel').textContent = 'Open shared links in the River app';
+else document.getElementById('settingsOpenLinksLabel').textContent = 'Open River links in this app';
 document.getElementById('settingsOpenLinksRow').addEventListener('click', function(){
   setOpenLinksInApp(!openLinksInApp());
   scheduleSaveSettings();
@@ -13214,9 +13349,9 @@ function handOffToApp(search){
   }, 3000);
 }
 
-// Settings ▸ Updates (Electron and Android; main.js reads updateMode/updateUrl back out of settings.json,
+// Preferences ▸ Updates (Electron and Android; main.js reads updateMode/updateUrl back out of settings.json,
 // and the "Check Now" button hands it the live values so it works before the debounced save lands).
-// ---- Settings ▸ Modules ----
+// ---- Preferences ▸ Modules ----
 // Lists every module River found, working or not. In the desktop and Android
 // apps it also installs (from an https address or a .tar.gz file), updates, removes and
 // switches modules on and off — module-host.js does the work in the main
@@ -13515,7 +13650,7 @@ if (appUpdater){
     showUpdateStatus(st);
     // The answer to Help ▸ Check for Updates, or Android's daily look finding a new version.
     if (st && st.notify && settingsUpdateStatus.textContent){
-      showToast(settingsUpdateStatus.textContent + (st.state === 'available' ? ' Install it from Settings ▸ Updates.' : ''));
+      showToast(settingsUpdateStatus.textContent + (st.state === 'available' ? ' Install it from Preferences ▸ Updates.' : ''));
     }
   });
   appUpdater.getUpdateStatus().then(showUpdateStatus);
@@ -13524,22 +13659,22 @@ syncUpdateSettings();
 
 document.getElementById('settingsCopyVerseNumsRow').addEventListener('click', function(){
   state.copyIncludeVerseNumbers = !state.copyIncludeVerseNumbers;
-  setSwitch(settingsCopyVerseNumsSwitch, state.copyIncludeVerseNumbers);
+  syncCopySettingSwitches();
   scheduleSaveSettings();
 });
 document.getElementById('settingsCopyQuotesRow').addEventListener('click', function(){
   state.copyIncludeQuotes = !state.copyIncludeQuotes;
-  setSwitch(settingsCopyQuotesSwitch, state.copyIncludeQuotes);
+  syncCopySettingSwitches();
   scheduleSaveSettings();
 });
 document.getElementById('settingsCopyRefRow').addEventListener('click', function(){
   state.copyIncludeReference = !state.copyIncludeReference;
-  setSwitch(settingsCopyRefSwitch, state.copyIncludeReference);
+  syncCopySettingSwitches();
   scheduleSaveSettings();
 });
 document.getElementById('settingsCopyCodeRow').addEventListener('click', function(){
   state.copyIncludeTranslationCode = !state.copyIncludeTranslationCode;
-  setSwitch(settingsCopyCodeSwitch, state.copyIncludeTranslationCode);
+  syncCopySettingSwitches();
   scheduleSaveSettings();
 });
 
@@ -13657,18 +13792,18 @@ settingsImportFile.addEventListener('change', function(e){
     var data;
     try { data = JSON.parse(reader.result); }
     catch (err){ showToast('That file isn\u2019t valid settings JSON.'); return; }
-    applySettingsBlob(data).then(function(){ showToast('Settings imported.'); });
+    applySettingsBlob(data).then(function(){ showToast('Preferences loaded.'); });
   };
   reader.onerror = function(){ showToast('Could not read that file.'); };
   reader.readAsText(file);
 });
 
 document.getElementById('settingsRestoreDefaultsBtn').addEventListener('click', function(){
-  if (!window.confirm('Restore default settings? This resets text size, dark mode, translation groups, and copy options back to how River Bible ships out of the box.')) return;
+  if (!window.confirm('Restore the default preferences? This resets text size, dark mode, translation groups, and copy options back to how River Bible ships out of the box.')) return;
   fetchShippedDefaultSettings().then(function(defaults){
     if (!defaults){ showToast('Could not find default-settings.json.'); return; }
     return applySettingsBlob(defaults, { restoringDefaults: true }).then(function(){
-      showToast('Default settings restored.');
+      showToast('Default preferences restored.');
     });
   });
 });
@@ -14342,11 +14477,11 @@ function restoreSession(session){
     if (linkParam && IS_RIVER_APP) openAppLink(linkParam);
     if (!IS_RIVER_APP){
       if (params.get('openInApp') === '1'){
-        // Settings ▸ Links ▸ Set Up My Browser, in the desktop app, opened this.
+        // Preferences ▸ Links ▸ Set Up My Browser, in the desktop app, opened this.
         setOpenLinksInApp(true);
         scheduleSaveSettings();
         history.replaceState(null, '', location.pathname);
-        showToast('Shared passage links on this site will now open in the River app. Change it in Settings ▸ Links.');
+        showToast('Shared passage links on this site will now open in the River app. Change it in Preferences ▸ Links.');
       } else if (shortPayload && seededFromUrl && params.get('o') !== '1' && openLinksInApp()){
         handOffToApp(location.search);
       }

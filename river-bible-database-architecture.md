@@ -91,7 +91,7 @@ The interlinear core: one row per token (original-language word *or* English ren
 | `hdg` | section heading text, when this "word" is actually a heading marker |
 | `crossref` | cross-reference text |
 | `par_classes` | paragraph/formatting CSS-class hints for rendering |
-| `no_hebrew` | `1` for words in a passage that isn't in the Hebrew (additions to Esther and Daniel, 1 Kings 12:24a-z ...), else NULL. From the `\zgreek-s\*` … `\zgreek-e\*` marks in Brenton Modernized; colored when Settings ▸ Color Text Not in the Hebrew is on |
+| `no_hebrew` | `1` for words in a passage that isn't in the Hebrew (additions to Esther and Daniel, 1 Kings 12:24a-z ...), else NULL. From the `\zgreek-s\*` … `\zgreek-e\*` marks in Brenton Modernized; colored when Preferences ▸ Reading ▸ Color text not in the Hebrew is on |
 
 Indexes: `idx_words_verse(verse_id, position)` (verse text assembly), `idx_words_strong(strong) WHERE strong IS NOT NULL` (Strong's lookups).
 

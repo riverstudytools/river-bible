@@ -52,7 +52,7 @@ let queries;
 let moduleHostReady = Promise.resolve(null);
 
 /* Add-on modules (see module-host.js and modules/README.md). The user
-   installs them (Settings ▸ Modules) into ~/.config/river-bible/modules; a
+   installs them (Preferences ▸ Modules) into ~/.config/river-bible/modules; a
    build can also ship some in resources/modules, and a dev checkout reads
    ./modules. The first folder holding a given module id wins, so an
    installed module overrides a bundled one. Each enabled module runs in a
@@ -205,7 +205,7 @@ function saveSettingsSync(data) {
   fs.writeFileSync(settingsFilePath(), JSON.stringify(data, null, 2), 'utf8');
 }
 
-// Update preferences (Settings ▸ Updates) live in settings.json like everything
+// Update preferences (Preferences ▸ Updates) live in settings.json like everything
 // else; this is the slice updater.js needs. Missing/unknown values mean the
 // default: check this project's GitHub Releases.
 function getUpdateConfig() {
@@ -277,9 +277,9 @@ function registerIpcHandlers() {
   // loadSettingsSync's one-time first-run fallback above.
   ipcMain.handle('settings:loadDefaults', () => loadDefaultSettingsSync());
 
-  // Settings ▸ Updates. The renderer passes its live (possibly not yet saved)
+  // Preferences ▸ Updates. The renderer passes its live (possibly not yet saved)
   // choice for "Check now"; background checks read settings.json instead.
-  // Settings ▸ Links: whether river-bible:// links open in this app. { supported: false } where the
+  // Preferences ▸ Links: whether river-bible:// links open in this app. { supported: false } where the
   // system can't be told (not an AppImage); the setting is still kept.
   ipcMain.handle('links:set', (event, on) => ({ supported: canIntegrate() && setLinkHandling(!!on) }));
   ipcMain.handle('links:supported', () => canIntegrate());

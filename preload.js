@@ -38,7 +38,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   listModules: () => moduleInvoke('module:list'),
   getModuleUi: (id) => moduleInvoke('module:getUi', id),
   callModule: (id, op, args) => moduleInvoke('module:call', id, op, args),
-  // Settings ▸ Modules (desktop only)
+  // Preferences ▸ Modules (desktop only)
   setModuleEnabled: (id, enabled) => moduleInvoke('module:setEnabled', id, enabled),
   reloadModules: () => moduleInvoke('module:reload'),
   installModuleFromFile: () => moduleInvoke('module:installFile'),
@@ -92,7 +92,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternal: (url) => ipcRenderer.send('open-external', url),
 
   // River links (see main.js's linkFromArgs): one given to River while this window is open, and
-  // Settings ▸ Links' switch for whether river-bible:// links open here.
+  // Preferences ▸ Links' switch for whether river-bible:// links open here.
   onOpenLink: (callback) => {
     const listener = (event, link) => callback(link);
     ipcRenderer.on('app:openLink', listener);

@@ -3,7 +3,7 @@
 The same `index.html`, `db-client.js` and `db-queries.js` as the desktop app and
 website, in a WebView, with the whole database inside the APK, so it works offline. It
 goes online only to download an add-on module or check it for updates, when the
-user asks for that in Settings ▸ Modules.
+user asks for that in Preferences ▸ Modules.
 
 Requires Android 8 or later on a 64-bit phone or tablet.
 
@@ -92,7 +92,7 @@ If one of the shared module files starts using another Node function, add it to
 
 ## Updates
 
-About once a day (and on Settings ▸ Updates ▸ Check Now) the app looks at the newest
+About once a day (and on Preferences ▸ Updates ▸ Check Now) the app looks at the newest
 GitHub release for an `.apk` newer than itself. Install opens that download, and a tap
 on the downloaded file installs it over the old one; settings and modules stay. So:
 
@@ -101,16 +101,16 @@ on the downloaded file installs it over the old one; settings and modules stay. 
 - the version in `package.json` must go up, since the version code comes from it;
 - every APK must be signed with the same key (see Signing).
 
-Settings ▸ Updates can point at another GitHub repository, or at a JSON file
+Preferences ▸ Updates can point at another GitHub repository, or at a JSON file
 `{"version": "1.7.0", "url": "https://…/River-Bible-1.7.0.apk"}`, or be turned off.
 
 ## Links
 
 Passage links to `earlychristianbible.org` (and `river-bible://` links) open in the
-app, as a new tab. Settings ▸ Links turns this off. Android 12 and later open them
+app, as a new tab. Preferences ▸ Links turns this off. Android 12 and later open them
 without asking only once the website serves `/.well-known/assetlinks.json`, which
 `server.js` builds from `signing-cert.sha256` (deploy that file with the site);
-until then, Settings ▸ Links ▸ Android Link Settings ▸ Open supported links. The
+until then, Preferences ▸ Links ▸ Android Link Settings ▸ Open supported links. The
 domain is fixed in `AndroidManifest.xml`, since Android reads it at install time.
 
 ## Not included yet

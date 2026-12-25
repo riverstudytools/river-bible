@@ -1,6 +1,6 @@
 // updater.js — AppImage auto-update for the Electron main process
 //
-// Three modes, chosen in Settings ▸ Updates (stored in settings.json as
+// Three modes, chosen in Preferences ▸ Updates (stored in settings.json as
 // `updateMode` / `updateUrl`; main.js hands them to us via getConfig):
 //
 //   'github' (default)  Check this project's GitHub Releases.

@@ -8,7 +8,7 @@
 // Because Exec is rewritten whenever the AppImage's path changes, moving the file is
 // fixed up the next time you run it. Set RIVER_NO_DESKTOP_INTEGRATION=1 to opt out.
 //
-// River links: while Settings ▸ Links ▸ "Open River links in this app" is on, the .desktop file
+// River links: while Preferences ▸ Links ▸ "Open River links in this app" is on, the .desktop file
 // says it handles river-bible:// links, and ~/.config/mimeapps.list makes River their default
 // app. The website hands a shared passage to that address (see index.html's OPEN IN THE APP);
 // switching the setting off takes both away again.
