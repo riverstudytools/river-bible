@@ -40,7 +40,7 @@ from import_swete_parsed import load_transliteration_map
 WORD_RE = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*")      # the aligner's idea of a word
 LINK_RE = re.compile(r'^(.+?)=(\d+)(\??)(\+?)$')
 COLS = ['lang', 'original', 'translit', 'parsing', 'strong', 'lemma', 'gloss', 'beg_q', 'pnc', 'end_q', 'end_text',
-        'footnote', 'hdg', 'hdg_type', 'crossref', 'par_classes', 'cont']
+        'footnote', 'hdg', 'hdg_type', 'crossref', 'par_classes', 'cont', 'no_hebrew']
 
 
 def load_swete(path):
@@ -125,17 +125,19 @@ def align_verse(rows, items):
 
 def joinable(a, b):
     """Can row b's word join row a's? Only when nothing stands between them on the page."""
-    return not (a['pnc'] or a['end_q'] or a['end_text'] or a['footnote'] or b['beg_q'] or b['hdg'] or b['crossref'] or b['par_classes'])
+    return not (a['pnc'] or a['end_q'] or a['end_text'] or a['footnote'] or b['beg_q'] or b['hdg'] or b['crossref'] or b['par_classes']
+                or a['no_hebrew'] != b['no_hebrew'])
 
 
 def build_rows(rows, links, dots, greek, translit):
     def fill(wid):
         return dict(greek[wid], translit=translit.get(wid), wid=wid)
 
-    def dot(wid):
-        return dict(dict.fromkeys(COLS), gloss='-', beg_q='', pnc='', end_q='', end_text='', **fill(wid))
+    def dot(wid, beside):
+        return dict(dict.fromkeys(COLS), gloss='-', beg_q='', pnc='', end_q='', end_text='',
+                    no_hebrew=beside['no_hebrew'], **fill(wid))
 
-    out, prev = [dot(w) for w in dots.get(-1, [])], None
+    out, prev = [dot(w, rows[0]) for w in dots.get(-1, [])], None
     lead = bool(out)
     for i, r in enumerate(rows):
         link = links[i]
@@ -150,7 +152,7 @@ def build_rows(rows, links, dots, greek, translit):
             out.append(r)
         prev = link
         for w in dots.get(i, []):
-            out.append(dot(w))
+            out.append(dot(w, r))
             prev = None
         if i == 0 and lead:                 # a dot that opens the verse takes over the line start and heading
             first = out[len(dots[-1])]

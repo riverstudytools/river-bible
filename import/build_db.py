@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS words(
     hdg_type TEXT,
     crossref TEXT,
     par_classes TEXT,
-    cont INTEGER
+    cont INTEGER,
+    no_hebrew INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_words_verse ON words(verse_id, position);
 CREATE INDEX IF NOT EXISTS idx_words_strong ON words(strong) WHERE strong IS NOT NULL;
@@ -143,6 +144,13 @@ def ensure_schema(con):
     # occurrence (see build_word_index_nltk.py). Set by import_interlinear.py.
     if 'cont' not in existing_cols:
         con.execute('ALTER TABLE words ADD COLUMN cont INTEGER')
+
+    # Migration: add 'no_hebrew'. 1 marks a word in a passage that has nothing
+    # behind it in the Hebrew (the additions to Esther and Daniel, 1 Kings
+    # 12:24a-z ...); index.html can color these. Set by import_usfm.py from the
+    # \zgreek-s\* ... \zgreek-e\* milestones in the text; NULL everywhere else.
+    if 'no_hebrew' not in existing_cols:
+        con.execute('ALTER TABLE words ADD COLUMN no_hebrew INTEGER')
 
     n = con.execute('SELECT count(*) FROM books').fetchone()[0]
     if n == 0:

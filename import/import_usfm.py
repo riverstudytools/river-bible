@@ -25,6 +25,10 @@ import build_db as db_builder
 # False: they go in words.crossref instead.
 XREF_AS_FOOTNOTE = True
 NOTE_MARK_RE = re.compile(r'^__NOTE_(\d+)__$')
+# \zgreek-s\* ... \zgreek-e\* stand around a passage that isn't in the Hebrew (Brenton Modernized puts them in).
+# They can be verses apart; the words between them get words.no_hebrew = 1.
+GREEK_ONLY_RE = re.compile(r'\\zgreek-([se])\s*\\\*')
+GREEK_ONLY_MARK_RE = re.compile(r'^__GREEKONLY_([se])__$')
 
 # Isolates leading/trailing punctuation (including brackets) while preserving internal apostrophes, hyphens, and quotes
 # A word with the punctuation around it; a supplied word keeps its brackets ("[It]" in “[It] or [strain],).
@@ -79,11 +83,13 @@ def ensure_book_in_db(con, book_name, book_id_by_name, book_order_map):
     return book_id, next_order
 
 
-def parse_usfm_word_tokens(raw_text):
+def parse_usfm_word_tokens(raw_text, no_hebrew=False):
     """
     Parses verse text into structured word objects with explicit whitespace stripping
-    and punctuation separation (beg_q, gloss, pnc).
+    and punctuation separation (beg_q, gloss, pnc). no_hebrew: a passage without
+    Hebrew is already open when this text starts.
     """
+    raw_text = GREEK_ONLY_RE.sub(r' __GREEKONLY_\1__ ', raw_text)
     # Pull footnotes / cross references out IN PLACE, leaving a token so each note
     # attaches to the word it follows (not to the last word of the verse).
     notes = []  # (kind, text)
@@ -152,6 +158,7 @@ def parse_usfm_word_tokens(raw_text):
         pending_notes.clear()
 
     pending_par = None  # line-start class (paragraph / poetry level) waiting for its first word
+    open_bracket = ''   # a "[" cut off from its word by a footnote: "[\f ...\f*and they were faint]"
     for token in processed_text.split():
         token = token.strip()
         if not token:
@@ -162,13 +169,22 @@ def parse_usfm_word_tokens(raw_text):
             kind, body = notes[int(m_note.group(1))]
             if body:
                 pending_notes.append((kind, body))
-            if final_words:
+            if final_words and not open_bracket:
                 attach_notes(final_words[-1])
+            continue
+
+        m_greek = GREEK_ONLY_MARK_RE.match(token)
+        if m_greek:
+            no_hebrew = m_greek.group(1) == 's'
             continue
 
         m_line = LINE_MARK_RE.match(token)
         if m_line:
             pending_par = m_line.group(1).replace('~', ' ')
+            continue
+
+        if token == '[':
+            open_bracket = token
             continue
 
         m_placeholder = re.search(r'^(.*?)__USFM_WORD_(\d+)__(.*?)$', token)
@@ -216,6 +232,7 @@ def parse_usfm_word_tokens(raw_text):
                 beg_q = (beg_q + pnc).strip()
                 pnc = ''
 
+        beg_q, open_bracket = open_bracket + beg_q, ''
         final_words.append({
             'gloss': gloss,
             'beg_q': beg_q,
@@ -225,6 +242,7 @@ def parse_usfm_word_tokens(raw_text):
             'footnote': None,
             'crossref': None,
             'par': pending_par,
+            'no_hebrew': 1 if no_hebrew else None,
             'subverse': None,  # set by flush_verse on the first word of a lettered run (46a/46b/...)
         })
         pending_par = None
@@ -312,6 +330,8 @@ def parse_usfm_file(file_path):
     pending_heading_type = None  # mirrors verse_heading_type, for the not-yet-bound heading
     pending_base = None      # e.g. 'poetry indent-2', 'paragraph'
     pending_flags = []       # e.g. 'stanza', 'pshdg'
+    pending_intro = []       # text between \c and the first \v (Lamentations 1): opens that verse
+    no_hebrew = False        # inside \zgreek-s\* ... \zgreek-e\*
 
     parsed_verses = []
 
@@ -336,9 +356,13 @@ def parse_usfm_file(file_path):
             )
 
     def flush_verse():
-        nonlocal current_verse_tokens, verse_heading, verse_heading_type, pending_heading, pending_heading_type, current_subverse_letter
+        nonlocal current_verse_tokens, verse_heading, verse_heading_type, pending_heading, pending_heading_type, current_subverse_letter, no_hebrew
         if current_verse_range and current_verse_tokens:
-            words = parse_usfm_word_tokens(' '.join(current_verse_tokens))
+            verse_text = ' '.join(current_verse_tokens)
+            words = parse_usfm_word_tokens(verse_text, no_hebrew)
+            marks = GREEK_ONLY_RE.findall(verse_text)
+            if marks:
+                no_hebrew = marks[-1] == 's'
             if words:
                 fts_plain_text = ' '.join(w['gloss'] for w in words)
                 # Lettered subverses ("\v 46a", "\v 46b", ... "\v 46f" — the LXX
@@ -384,8 +408,9 @@ def parse_usfm_file(file_path):
         current_subverse_letter = None
 
     def start_verse(spec):
-        nonlocal current_verse_range, verse_heading, verse_heading_type, pending_heading, pending_heading_type, current_subverse_letter
+        nonlocal current_verse_range, current_verse_tokens, pending_intro, verse_heading, verse_heading_type, pending_heading, pending_heading_type, current_subverse_letter
         flush_verse()
+        current_verse_tokens, pending_intro = pending_intro, []
         # A lettered spec ("46a", "46f") names a subverse: the same printed
         # verse number as its neighbors, distinguished only by a trailing
         # letter — not a genuine new verse number, and not a range/list (those
@@ -411,13 +436,14 @@ def parse_usfm_file(file_path):
     def add_text(text):
         nonlocal pending_base, pending_flags
         text = text.strip()
-        if not text or not current_verse_range:
+        if not text or not (current_verse_range or current_chapter):
             return
+        tokens = current_verse_tokens if current_verse_range else pending_intro
         cls = ' '.join(filter(None, [pending_base] + pending_flags))
         if cls:
-            current_verse_tokens.append('__LINE_' + cls.replace(' ', '~') + '__')
+            tokens.append('__LINE_' + cls.replace(' ', '~') + '__')
             pending_base, pending_flags = None, []
-        current_verse_tokens.append(text)
+        tokens.append(text)
 
     for raw_line in content.splitlines():
         line = raw_line.strip()
@@ -441,6 +467,7 @@ def parse_usfm_file(file_path):
                 flush_verse()
                 current_chapter = int(mc.group(1))
                 current_verse_range = []
+                pending_intro = []
             continue
 
         if tag in IGNORED_TAGS:
@@ -584,8 +611,8 @@ def import_usfm_translation(con, translation_id, verse_records):
             con.execute(
                 """INSERT INTO words(
                     verse_id, position, lang, original, translit, parsing, strong,
-                    gloss, beg_q, pnc, end_q, end_text, footnote, hdg, hdg_type, crossref, par_classes
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    gloss, beg_q, pnc, end_q, end_text, footnote, hdg, hdg_type, crossref, par_classes, no_hebrew
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     verse_id, pos, word_lang,
                     w_obj.get('original'),
@@ -599,7 +626,8 @@ def import_usfm_translation(con, translation_id, verse_records):
                     hdg,
                     hdg_type,
                     w_obj.get('crossref'),
-                    par_classes
+                    par_classes,
+                    w_obj.get('no_hebrew')
                 )
             )
             words_inserted += 1

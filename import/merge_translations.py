@@ -58,7 +58,7 @@ def merge_testament_verses(con, source_trans_id, target_trans_id, testament_code
         # Copy all word records for this verse
         words = con.execute("""
             SELECT position, lang, original, translit, parsing, strong, lemma, gloss,
-                   beg_q, pnc, end_q, end_text, footnote, hdg, hdg_type, crossref, par_classes, cont
+                   beg_q, pnc, end_q, end_text, footnote, hdg, hdg_type, crossref, par_classes, cont, no_hebrew
             FROM words
             WHERE verse_id = ?
             ORDER BY position
@@ -69,8 +69,8 @@ def merge_testament_verses(con, source_trans_id, target_trans_id, testament_code
             con.executemany("""
                 INSERT INTO words(
                     verse_id, position, lang, original, translit, parsing, strong, lemma,
-                    gloss, beg_q, pnc, end_q, end_text, footnote, hdg, hdg_type, crossref, par_classes, cont
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    gloss, beg_q, pnc, end_q, end_text, footnote, hdg, hdg_type, crossref, par_classes, cont, no_hebrew
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, words_batch)
             words_copied += len(words)
 

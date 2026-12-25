@@ -4,6 +4,8 @@
   "defaultTranslationCode": "HFB",
   "darkMode": true,
   "redLetter": false,
+  "noHebrew": false,
+  "noHebrewColor": "blue",
   "showEdits": true,
   "keepSidebarOpen": false,
   "relatedWordsDefault": "off",

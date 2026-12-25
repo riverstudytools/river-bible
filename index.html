@@ -71,6 +71,7 @@ if (window.electronAPI) document.documentElement.classList.add('electron-app');
   --hit-anchor-bg:#ffcc00;
   --hit-anchor-fg:#1e1e1e;
   --red-letter:#c01c28;
+  --nh-blue:#1a5fb4; --nh-teal:#0b7a75; --nh-purple:#813d9c; --nh-orange:#a84300; --nh-gray:#6e6e6e;
   --shadow-1:0 1px 2px rgba(0,0,0,.10);
   --shadow-2:0 3px 10px rgba(0,0,0,.16);
   --scrollbar:rgba(0,0,0,.25);
@@ -116,6 +117,7 @@ html.dark{
   --hit-anchor-bg:#ffd60a;
   --hit-anchor-fg:#1e1e1e;
   --red-letter:#ff8b7c;
+  --nh-blue:#99c1f1; --nh-teal:#6fd3cb; --nh-purple:#d5a6e6; --nh-orange:#ffbe6f; --nh-gray:#9a9996;
   --shadow-1:0 1px 2px rgba(0,0,0,.35);
   --shadow-2:0 3px 14px rgba(0,0,0,.5);
   --scrollbar:rgba(255,255,255,.22);
@@ -2133,6 +2135,12 @@ p.block.indent1{ margin-left:var(--poetry-step); padding-left:var(--poetry-hang)
 p.block.indent2{ margin-left:calc(var(--poetry-step) * 2); padding-left:var(--poetry-hang); text-indent:calc(-1 * var(--poetry-hang)); }
 p.block.indent1stline{ margin-left:0; text-indent:var(--poetry-step); }
 p.block.indent1stlinered{ margin-left:0; text-indent:var(--poetry-step); }
+/* Passages with no Hebrew behind them (words.no_hebrew), when Settings ▸ "Color Text Not in the Hebrew" is on */
+html.show-no-hebrew .no-hebrew:not(.placeholder-dot){ color:var(--no-hebrew-color, var(--nh-blue)); }
+html[data-no-hebrew-color="teal"]{ --no-hebrew-color:var(--nh-teal); }
+html[data-no-hebrew-color="purple"]{ --no-hebrew-color:var(--nh-purple); }
+html[data-no-hebrew-color="orange"]{ --no-hebrew-color:var(--nh-orange); }
+html[data-no-hebrew-color="gray"]{ --no-hebrew-color:var(--nh-gray); }
 html.red-letter p.block.red, html.red-letter p.block.indentred1, html.red-letter p.block.indentred2, html.red-letter p.block.indent1stlinered{ color:var(--red-letter); }
 /* \li# list items: hanging indent (wrapped lines tuck under the first), a little air
    between items, and a gap where a list starts/ends. \lim# (.embedded) are list items
@@ -2242,6 +2250,13 @@ p.block.indent2 > .vnum:first-child + .placeholder-dot{
   text-decoration-color:var(--edit-color);
   text-underline-offset:3px;
 }
+.color-swatches{ display:flex; gap:10px; }
+.color-swatch{
+  width:26px; height:26px; padding:0; border-radius:50%; cursor:pointer;
+  border:2px solid var(--view-bg); background:var(--swatch);
+  box-shadow:0 0 0 1px var(--card-border);
+}
+.color-swatch[aria-checked="true"]{ box-shadow:0 0 0 2px var(--fg); }
 /* Deliberately plain inline (no display:inline-block, no horizontal
    margin) so a dot's spacing is produced exactly the same way every
    other word's is — by the single literal space pushed before it in the
@@ -3201,6 +3216,23 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
         <span class="menu-row-label">Words of Christ in Red</span>
         <span class="switch" id="settingsRedSwitch"><span class="switch-knob"></span></span>
       </div>
+      <div class="menu-row switch-row" id="settingsNoHebrewRow">
+        <span class="menu-row-label">Color Text Not in the Hebrew</span>
+        <span class="switch" id="settingsNoHebrewSwitch"><span class="switch-knob"></span></span>
+      </div>
+      <div id="settingsNoHebrewDetails" hidden>
+        <div class="menu-row">
+          <span class="menu-row-label">Color</span>
+          <div class="color-swatches" id="settingsNoHebrewColors" role="radiogroup" aria-label="Color for text not in the Hebrew">
+            <button type="button" class="color-swatch" data-color="blue" style="--swatch:var(--nh-blue)" role="radio" aria-label="Blue" title="Blue"></button>
+            <button type="button" class="color-swatch" data-color="teal" style="--swatch:var(--nh-teal)" role="radio" aria-label="Teal" title="Teal"></button>
+            <button type="button" class="color-swatch" data-color="purple" style="--swatch:var(--nh-purple)" role="radio" aria-label="Purple" title="Purple"></button>
+            <button type="button" class="color-swatch" data-color="orange" style="--swatch:var(--nh-orange)" role="radio" aria-label="Orange" title="Orange"></button>
+            <button type="button" class="color-swatch" data-color="gray" style="--swatch:var(--nh-gray)" role="radio" aria-label="Gray" title="Gray"></button>
+          </div>
+        </div>
+        <p class="settings-hint">Marks passages of the Greek Old Testament that have no counterpart in the Hebrew, such as the additions to Esther and Daniel. Works in the Historic Faith Bible.</p>
+      </div>
       <div class="menu-row switch-row" id="settingsKeepSidebarOpenRow">
         <span class="menu-row-label">Keep Sidebar Open</span>
         <span class="switch" id="settingsKeepSidebarOpenSwitch"><span class="switch-knob"></span></span>
@@ -3620,7 +3652,7 @@ function buildVersesFromRows(rows){
       strong: r.strong, lang: r.lang || 'Greek',
       gloss: r.gloss || '', edit: (r.editGloss || '').trim(),
       pnc: r.pnc || '', begQ: r.begQ || '', endQ: r.endQ || '', endText: r.endText || '',
-      footnote: r.footnote || '', hdg: r.hdg || '', hdgType: r.hdgType || '', crossref: r.crossref || '',
+      footnote: r.footnote || '', hdg: r.hdg || '', hdgType: r.hdgType || '', noHebrew: !!r.noHebrew, crossref: r.crossref || '',
       parClasses: r.parClasses ? r.parClasses.split(' ') : null,
       // Lemma-level data from lexicon_words, joined server-side by Strong's
       // number — undefined on databases built before the lexicon schema
@@ -9495,8 +9527,8 @@ function renderRangesInto(refs, pane){
   // so it never lit up when its verse was click-selected — wrapping it in
   // its own tagged span lets updateVerseSelectionUI highlight it exactly
   // like the words and elision dots around it (see .punct.verse-selected).
-  function punctSpan(text, vkey){
-    return text ? '<span class="punct" data-vkey="' + vkey + '">' + text + '</span>' : '';
+  function punctSpan(text, vkey, noHebrew){
+    return text ? '<span class="punct' + (noHebrew ? ' no-hebrew' : '') + '" data-vkey="' + vkey + '">' + text + '</span>' : '';
   }
 
   refs.forEach(function(ref, refIdx){
@@ -9684,7 +9716,7 @@ function renderRangesInto(refs, pane){
           verseStartPending = true;
         }
 
-        var extraClasses = (useEdit ? ' edited-gloss' : '') + (showEditUnderline ? ' has-edit-underline' : '') + (hasWordStudyInfo(w) ? '' : ' no-study');
+        var extraClasses = (useEdit ? ' edited-gloss' : '') + (showEditUnderline ? ' has-edit-underline' : '') + (hasWordStudyInfo(w) ? '' : ' no-study') + (w.noHebrew ? ' no-hebrew' : '');
         // vkey (above) is shared with the vnum sup so a click on the verse
         // number can highlight every word belonging to that verse, not
         // just the number itself — see updateVerseSelectionUI.
@@ -9701,10 +9733,10 @@ function renderRangesInto(refs, pane){
           }
           if (!isRunStart) wordRegistry[wordRegistry.length - 1].run.push(w); // listed in the dot's popover
           var punctBits = '';
-          if (w.begQ) punctBits += punctSpan(escapeHtml(stripBracketChars(w.begQ)), vkey);
-          if (w.pnc) punctBits += punctSpan(escapeHtml(stripBracketChars(w.pnc)), vkey);
-          if (w.endQ) punctBits += punctSpan(escapeHtml(stripBracketChars(w.endQ)), vkey);
-          if (w.endText) punctBits += punctSpan(escapeHtml(stripBracketChars(w.endText)), vkey);
+          if (w.begQ) punctBits += punctSpan(escapeHtml(stripBracketChars(w.begQ)), vkey, w.noHebrew);
+          if (w.pnc) punctBits += punctSpan(escapeHtml(stripBracketChars(w.pnc)), vkey, w.noHebrew);
+          if (w.endQ) punctBits += punctSpan(escapeHtml(stripBracketChars(w.endQ)), vkey, w.noHebrew);
+          if (w.endText) punctBits += punctSpan(escapeHtml(stripBracketChars(w.endText)), vkey, w.noHebrew);
           // The row that starts the run: its punctuation precedes the dot
           // (it belongs to whatever came right before this elided word).
           // A later row within the same run: its punctuation trails the
@@ -9721,16 +9753,16 @@ function renderRangesInto(refs, pane){
         flushPendingDot();
 
         var pieces = '';
-        if (w.begQ) pieces += punctSpan(escapeHtml(stripBracketChars(w.begQ)), vkey);
+        if (w.begQ) pieces += punctSpan(escapeHtml(stripBracketChars(w.begQ)), vkey, w.noHebrew);
         if (gloss){
           var idx = wordRegistry.length;
           wordRegistry.push({ w: w, verse: verse });
           var innerHtml = isSupplied ? renderGlossHtml(gloss) : escapeHtml(gloss);
           pieces += '<span class="word' + extraClasses + '" data-idx="' + idx + '" data-vkey="' + vkey + '">' + innerHtml + '</span>';
         }
-        if (w.pnc) pieces += punctSpan(escapeHtml(stripBracketChars(w.pnc)), vkey);
-        if (w.endQ) pieces += punctSpan(escapeHtml(stripBracketChars(w.endQ)), vkey);
-        if (w.endText) pieces += punctSpan(escapeHtml(stripBracketChars(w.endText)), vkey);
+        if (w.pnc) pieces += punctSpan(escapeHtml(stripBracketChars(w.pnc)), vkey, w.noHebrew);
+        if (w.endQ) pieces += punctSpan(escapeHtml(stripBracketChars(w.endQ)), vkey, w.noHebrew);
+        if (w.endText) pieces += punctSpan(escapeHtml(stripBracketChars(w.endText)), vkey, w.noHebrew);
 
         if (w.footnote){
           var fnNum = footnotes.length + 1;
@@ -10028,7 +10060,7 @@ function renderWordsCellHtml(words, verse, wordRegistry, footnotes, translationI
     var isPlaceholder = (gloss === '-' || gloss === 'vvv' || gloss === '. . .');
     var isSupplied = !isPlaceholder && /[[{].+[\]}]/.test(gloss);
     if (sampleText === null && !isPlaceholder && gloss) sampleText = gloss;
-    var extraClasses = (useEdit ? ' edited-gloss' : '') + (showEditUnderline ? ' has-edit-underline' : '') + (hasWordStudyInfo(w) ? '' : ' no-study');
+    var extraClasses = (useEdit ? ' edited-gloss' : '') + (showEditUnderline ? ' has-edit-underline' : '') + (hasWordStudyInfo(w) ? '' : ' no-study') + (w.noHebrew ? ' no-hebrew' : '');
 
     if (isPlaceholder){
       var isRunStart = !pendingDotSpan;
@@ -10072,7 +10104,8 @@ function renderWordsCellHtml(words, verse, wordRegistry, footnotes, translationI
       pieces += '<button type="button" class="fn-marker" data-fn="' + fnNum + '">' + fnNum + '</button>';
     }
 
-    if (pieces) html.push(' ' + pieces);
+    // (the grid's punctuation has no spans of its own to color)
+    if (pieces) html.push(' ' + (w.noHebrew ? '<span class="no-hebrew">' + pieces + '</span>' : pieces));
   });
   flushPendingDot();
   return {
@@ -12674,6 +12707,20 @@ function setRedLetter(isRed){
   setSwitch(settingsRedSwitch, isRed);
   scheduleSaveSettings();
 }
+// Settings ▸ Color Text Not in the Hebrew: the words are always tagged .no-hebrew, so this only flips CSS.
+var NO_HEBREW_COLORS = ['blue', 'teal', 'purple', 'orange', 'gray'];
+function setNoHebrew(on, color){
+  var root = document.documentElement;
+  if (NO_HEBREW_COLORS.indexOf(color) === -1) color = root.getAttribute('data-no-hebrew-color') || 'blue';
+  root.classList.toggle('show-no-hebrew', !!on);
+  root.setAttribute('data-no-hebrew-color', color);
+  setSwitch(document.getElementById('settingsNoHebrewSwitch'), on);
+  document.getElementById('settingsNoHebrewDetails').hidden = !on;
+  Array.prototype.forEach.call(document.querySelectorAll('#settingsNoHebrewColors [data-color]'), function(b){
+    b.setAttribute('aria-checked', b.getAttribute('data-color') === color ? 'true' : 'false');
+  });
+  scheduleSaveSettings();
+}
 function setShowEdits(showEdits){
   state.showEdits = showEdits;
   // Re-render whatever is currently visible (in both panes, if split) so
@@ -12965,6 +13012,11 @@ document.getElementById('settingsFontDec').addEventListener('click', decFontScal
 document.getElementById('settingsFontInc').addEventListener('click', incFontScale);
 document.getElementById('settingsDarkRow').addEventListener('click', function(){ setDarkMode(!document.documentElement.classList.contains('dark')); });
 document.getElementById('settingsRedRow').addEventListener('click', function(){ setRedLetter(!document.documentElement.classList.contains('red-letter')); });
+document.getElementById('settingsNoHebrewRow').addEventListener('click', function(){ setNoHebrew(!document.documentElement.classList.contains('show-no-hebrew')); });
+document.getElementById('settingsNoHebrewColors').addEventListener('click', function(e){
+  var b = e.target.closest('[data-color]');
+  if (b) setNoHebrew(true, b.getAttribute('data-color'));
+});
 document.getElementById('settingsKeepSidebarOpenRow').addEventListener('click', function(){ setKeepSidebarOpen(!state.keepSidebarOpen); });
 
 
@@ -13485,6 +13537,7 @@ function applySettingsBlob(data, opts){
   opts = opts || {};
   if (typeof data.darkMode === 'boolean') setDarkMode(data.darkMode);
   if (typeof data.redLetter === 'boolean') setRedLetter(data.redLetter);
+  if (typeof data.noHebrew === 'boolean') setNoHebrew(data.noHebrew, data.noHebrewColor);
   if (typeof data.showEdits === 'boolean') setShowEdits(data.showEdits);
   if (typeof data.keepSidebarOpen === 'boolean') setKeepSidebarOpen(data.keepSidebarOpen);
   if (typeof data.fontScale === 'number'){ state.fontScale = data.fontScale; applyFontScale(); }
@@ -13877,6 +13930,8 @@ function buildSettingsPayload(){
     defaultTranslationCode: translationCodeForId(state.activeTranslationId),
     darkMode: document.documentElement.classList.contains('dark'),
     redLetter: document.documentElement.classList.contains('red-letter'),
+    noHebrew: document.documentElement.classList.contains('show-no-hebrew'),
+    noHebrewColor: document.documentElement.getAttribute('data-no-hebrew-color') || 'blue',
     showEdits: state.showEdits,
     keepSidebarOpen: state.keepSidebarOpen,
     fontScale: state.fontScale,
@@ -14056,6 +14111,7 @@ function restoreSession(session){
     if (saved){
       setDarkMode(saved.darkMode !== false); // matches index.html's own default (dark) unless explicitly turned off before
       setRedLetter(!!saved.redLetter);
+      setNoHebrew(!!saved.noHebrew, saved.noHebrewColor);
       state.showEdits = saved.showEdits !== false; // setShowEdits() below would re-render before any tab exists yet — just set the flag directly here
       // Doesn't apply on mobile — see applyMobileLayout — so a value
       // saved while the window was wider is ignored rather than forcing

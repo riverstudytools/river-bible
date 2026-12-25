@@ -333,6 +333,9 @@ function createQueries(db) {
   // existed just renders every heading as a plain section heading.
   const wordCols = db.prepare('PRAGMA table_info(words)').all().map(c => c.name);
   const hasHdgTypeCol = wordCols.includes('hdg_type');
+  // Words in passages with no Hebrew behind them (see build_db.py). Same: an
+  // older database just has nothing to color.
+  const hasNoHebrewCol = wordCols.includes('no_hebrew');
 
   const searchReady = db.prepare(
     "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'verses_fts'"
@@ -460,6 +463,7 @@ function createQueries(db) {
       '       words.beg_q AS begQ, words.pnc AS pnc, words.end_q AS endQ, words.end_text AS endText, ' +
       '       words.footnote AS footnote, words.hdg AS hdg, ' +
       (hasHdgTypeCol ? 'words.hdg_type AS hdgType, ' : '') +
+      (hasNoHebrewCol ? 'words.no_hebrew AS noHebrew, ' : '') +
       'words.crossref AS crossref, ' +
       '       words.par_classes AS parClasses, edits.gloss AS editGloss' +
       (lexiconReady ?

@@ -23,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser(description="In-place testament merger")
     parser.add_argument('--ot', help="Translation code for Old Testament source")
     parser.add_argument('--nt', help="Translation code for New Testament source")
+    parser.add_argument('--ap', help="Translation code for Apocrypha source (Greek Esther is filed there)")
     parser.add_argument('--target', required=True, help="Target translation code to update in-place")
     parser.add_argument('--db', default="bible.sqlite", help="SQLite database file")
 
@@ -51,6 +52,14 @@ def main():
                     clear_testament_verses(con, target_id, 'NT')
                     v, w = merge_testament_verses(con, nt_info['id'], target_id, 'NT')
                     print(f"Replaced NT in '{args.target}' using '{args.nt}': {v} verses copied.")
+
+            # Overwrite the Apocrypha in target if --ap is provided and different
+            if args.ap:
+                ap_info = get_translation_info(con, args.ap)
+                if ap_info['id'] != target_id:
+                    clear_testament_verses(con, target_id, 'AP')
+                    v, w = merge_testament_verses(con, ap_info['id'], target_id, 'AP')
+                    print(f"Replaced Apocrypha in '{args.target}' using '{args.ap}': {v} verses copied.")
 
         print(f"\nIn-place update completed for '{args.target}'.")
     finally:
