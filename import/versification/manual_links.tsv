@@ -96,3 +96,158 @@ psalms	VUL	138	1	MT	139:1
 romans	MT	16	25	BYZ	14:24
 romans	MT	16	26	BYZ	14:25
 romans	MT	16	27	BYZ	14:26
+# LXX and SWETE, December 2026: verses the wording alone can't place, read in both texts.
+# Proverbs: 30:1-2 are too free to recognize (24:22f-g); 16:6-9 stand after 15:27, 28 and 29, and the Greek 16:7-8 have
+# no Hebrew; 16:9 is the Hebrew 16:4; 10:4a and 28:17a are additions, not parts of 10:5 and 28:17.
+proverbs	MT	30	1	LXX	24:22f
+proverbs	MT	30	2	LXX	24:22g
+proverbs	MT	16	2	LXX	16:2
+proverbs	MT	16	4	LXX	16:9
+proverbs	MT	16	6	LXX	15:27a
+proverbs	MT	16	7	LXX	15:28a
+proverbs	MT	16	8	LXX	15:29a
+proverbs	MT	16	9	LXX	15:29b
+proverbs	MT	10	5	LXX	10:5
+proverbs	MT	28	17	LXX	28:17
+proverbs	LXX	24	22	MT	24:22+30:1-14
+proverbs	LXX	15	27	MT	15:27+16:6
+proverbs	LXX	15	28	MT	15:28+16:7
+proverbs	LXX	15	29	MT	15:29+16:8-9
+proverbs	LXX	16	2	MT	16:2
+proverbs	LXX	16	7	MT	--
+proverbs	LXX	16	8	MT	--
+proverbs	LXX	16	9	MT	16:4
+proverbs	LXX	10	4	MT	10:4
+proverbs	LXX	28	17	MT	28:17
+proverbs	MT	20	20	SWETE	20:10
+proverbs	MT	20	21	SWETE	20:11
+proverbs	MT	20	22	SWETE	20:12
+# Jeremiah: 10:5b stands at 10:9a; 30:10-11 are missing, 30:12 is there; 49:34 is 25:20 (25:14 is only a heading).
+jeremiah	MT	10	5	LXX	10:5+10:9a
+jeremiah	MT	10	10	LXX	--
+jeremiah	MT	30	11	LXX	--
+jeremiah	MT	30	12	LXX	37:12
+jeremiah	MT	49	34	LXX	25:20
+jeremiah	LXX	10	9	MT	10:9+10:5
+jeremiah	LXX	25	14	MT	--
+jeremiah	LXX	25	20	MT	49:34
+jeremiah	LXX	37	12	MT	30:12
+jeremiah	MT	31	37	SWETE	38:35
+job	MT	36	16	LXX	36:16-17
+job	MT	36	17	LXX	36:17
+job	LXX	36	16	MT	36:16
+job	LXX	36	17	MT	36:17+36:16
+psalms	MT	107	38	LXX	106:38
+psalms	MT	107	39	LXX	106:39
+ezra	MT	2	58	LXX	2:58
+ezra	LXX	2	58	MT	2:58
+esther	MT	4	5	LXX	4:5
+esther	LXX	4	5	MT	4:5
+# 1 Kings: 4:27-30 stand at 5:1 and 5:9-10; 2:35a-b only repeat 4:29-30.
+1 kings	MT	3	1	LXX	5:14a+2:35c
+1 kings	MT	4	21	LXX	10:26a+2:46k+2:46b
+1 kings	MT	4	27	LXX	5:1
+1 kings	MT	4	28	LXX	5:1
+1 kings	MT	4	29	LXX	5:9
+1 kings	MT	4	30	LXX	5:10
+1 kings	LXX	5	1	MT	4:27-28
+1 kings	LXX	5	9	MT	4:29
+1 kings	LXX	5	10	MT	4:30
+# Exodus 36-40: the Greek account of the tabernacle is shorter and in another order (altar 38:22-24, laver 38:26-27).
+exodus	MT	35	17	LXX	--
+exodus	MT	35	18	LXX	--
+exodus	MT	36	8	LXX	37:1
+exodus	MT	36	14	LXX	--
+exodus	MT	36	34	LXX	38:18
+exodus	MT	37	28	LXX	--
+exodus	MT	38	1	LXX	38:22
+exodus	MT	38	2	LXX	--
+exodus	MT	38	3	LXX	38:23
+exodus	MT	38	4	LXX	38:24
+exodus	MT	38	5	LXX	38:24
+exodus	MT	38	6	LXX	--
+exodus	MT	38	7	LXX	38:24
+exodus	MT	38	8	LXX	38:26
+exodus	MT	38	20	LXX	38:21+37:18
+exodus	MT	39	1	LXX	39:13+36:8
+exodus	MT	39	32	LXX	39:11
+exodus	MT	39	36	LXX	39:18
+exodus	MT	39	37	LXX	39:16-17
+exodus	MT	39	38	LXX	39:16
+exodus	MT	39	41	LXX	39:19
+exodus	MT	40	7	LXX	--
+exodus	MT	40	11	LXX	--
+exodus	MT	40	30	LXX	38:27
+exodus	MT	40	31	LXX	38:27
+exodus	MT	40	32	LXX	38:27
+exodus	MT	39	39	LXX	39:15
+exodus	LXX	36	8	MT	39:1
+exodus	LXX	37	1	MT	36:8
+exodus	LXX	37	18	MT	38:20
+exodus	LXX	38	18	MT	36:34
+exodus	LXX	38	19	MT	--
+exodus	LXX	38	20	MT	--
+exodus	LXX	38	21	MT	38:20
+exodus	LXX	38	22	MT	38:1
+exodus	LXX	38	23	MT	38:3
+exodus	LXX	38	24	MT	38:4-5+38:7
+exodus	LXX	38	26	MT	38:8
+exodus	LXX	38	27	MT	40:30-32
+exodus	LXX	39	11	MT	39:32
+exodus	LXX	39	13	MT	39:1
+exodus	LXX	39	18	MT	39:36
+exodus	LXX	39	19	MT	39:41
+exodus	LXX	40	6	MT	40:6
+exodus	LXX	39	15	MT	39:35+39:39
+exodus	LXX	39	16	MT	39:37-38
+exodus	LXX	39	10	MT	38:30
+exodus	MT	35	17	SWETE	--
+exodus	MT	35	18	SWETE	--
+exodus	MT	36	8	SWETE	37:1
+exodus	MT	36	14	SWETE	--
+exodus	MT	36	34	SWETE	38:18
+exodus	MT	37	28	SWETE	--
+exodus	MT	38	1	SWETE	38:22
+exodus	MT	38	2	SWETE	--
+exodus	MT	38	3	SWETE	38:23
+exodus	MT	38	4	SWETE	38:24
+exodus	MT	38	5	SWETE	38:24
+exodus	MT	38	6	SWETE	--
+exodus	MT	38	7	SWETE	38:24
+exodus	MT	38	8	SWETE	38:26
+exodus	MT	38	20	SWETE	38:21+37:18
+exodus	MT	39	1	SWETE	39:13+36:8
+exodus	MT	39	32	SWETE	39:11
+exodus	MT	39	36	SWETE	39:18
+exodus	MT	39	37	SWETE	39:16-17
+exodus	MT	39	38	SWETE	39:16
+exodus	MT	39	41	SWETE	39:19
+exodus	MT	40	7	SWETE	--
+exodus	MT	40	11	SWETE	--
+exodus	MT	40	30	SWETE	38:27
+exodus	MT	40	31	SWETE	38:27
+exodus	MT	40	32	SWETE	38:27
+exodus	MT	39	39	SWETE	39:16
+exodus	SWETE	36	8	MT	39:1
+exodus	SWETE	37	1	MT	36:8
+exodus	SWETE	37	18	MT	38:20
+exodus	SWETE	38	18	MT	36:34
+exodus	SWETE	38	19	MT	--
+exodus	SWETE	38	20	MT	--
+exodus	SWETE	38	21	MT	38:20
+exodus	SWETE	38	22	MT	38:1
+exodus	SWETE	38	23	MT	38:3
+exodus	SWETE	38	24	MT	38:4-5+38:7
+exodus	SWETE	38	26	MT	38:8
+exodus	SWETE	38	27	MT	40:30-32
+exodus	SWETE	39	11	MT	39:32
+exodus	SWETE	39	13	MT	39:1
+exodus	SWETE	39	18	MT	39:36
+exodus	SWETE	39	19	MT	39:41
+exodus	SWETE	40	6	MT	40:6
+exodus	SWETE	39	15	MT	39:35
+exodus	SWETE	39	16	MT	39:37-39
+exodus	SWETE	39	10	MT	38:30
+jeremiah	MT	49	34	SWETE	26:1
+jeremiah	MT	46	1	SWETE	--
+jeremiah	SWETE	26	1	MT	49:34

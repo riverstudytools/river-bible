@@ -3,12 +3,7 @@
 book	from_tradition	from_chapter	from_verse	to_tradition	to_ref
 genesis	MT	8	4	LXX	8:3
 genesis	MT	8	5	LXX	8:4-5
-genesis	MT	31	47	LXX	--
-genesis	MT	31	48	LXX	31:47
-genesis	MT	31	49	LXX	--
-genesis	MT	31	50	LXX	--
-genesis	MT	31	51	LXX	31:48
-genesis	MT	31	52	LXX	31:50-52
+genesis	MT	31	51	LXX	31:50a
 genesis	MT	31	55	LXX	32:1
 genesis	MT	32	1	LXX	32:2
 genesis	MT	32	2	LXX	32:3
@@ -44,7 +39,7 @@ genesis	MT	32	31	LXX	32:32
 genesis	MT	32	32	LXX	32:33
 genesis	MT	35	21	LXX	--
 genesis	LXX	8	3	MT	8:3-4
-genesis	LXX	31	49	MT	--
+genesis	LXX	31	50	MT	31:50-51
 exodus	MT	8	1	LXX	7:26
 exodus	MT	8	2	LXX	7:27
 exodus	MT	8	3	LXX	7:28
@@ -114,21 +109,22 @@ exodus	MT	22	28	LXX	22:27
 exodus	MT	22	29	LXX	22:28
 exodus	MT	22	30	LXX	22:29
 exodus	MT	22	31	LXX	22:30
-exodus	MT	25	6	LXX	25:5
+exodus	MT	25	6	LXX	25:5a
 exodus	MT	26	18	LXX	26:20
 exodus	MT	26	20	LXX	26:18
-exodus	MT	28	23	LXX	28:22
+exodus	MT	28	23	LXX	--
 exodus	MT	28	24	LXX	--
 exodus	MT	28	25	LXX	--
 exodus	MT	28	26	LXX	--
 exodus	MT	28	27	LXX	--
 exodus	MT	28	28	LXX	--
+exodus	MT	28	30	LXX	28:30+28:29a
 exodus	MT	32	9	LXX	--
 exodus	MT	35	8	LXX	--
 exodus	MT	35	15	LXX	35:16
-exodus	MT	35	17	LXX	--
-exodus	MT	35	18	LXX	--
-exodus	MT	36	8	LXX	37:1
+exodus	MT	35	16	LXX	--
+exodus	MT	35	17	LXX	38:20
+exodus	MT	35	18	LXX	38:21
 exodus	MT	36	9	LXX	37:2
 exodus	MT	36	10	LXX	--
 exodus	MT	36	11	LXX	--
@@ -154,7 +150,7 @@ exodus	MT	36	30	LXX	--
 exodus	MT	36	31	LXX	--
 exodus	MT	36	32	LXX	--
 exodus	MT	36	33	LXX	--
-exodus	MT	36	34	LXX	36:8
+exodus	MT	36	34	LXX	--
 exodus	MT	36	35	LXX	37:3
 exodus	MT	36	36	LXX	37:4
 exodus	MT	36	37	LXX	37:5
@@ -168,7 +164,7 @@ exodus	MT	37	6	LXX	38:5
 exodus	MT	37	7	LXX	38:6
 exodus	MT	37	8	LXX	38:7
 exodus	MT	37	9	LXX	38:8
-exodus	MT	37	10	LXX	38:9
+exodus	MT	37	10	LXX	--
 exodus	MT	37	11	LXX	38:9
 exodus	MT	37	12	LXX	--
 exodus	MT	37	13	LXX	38:10
@@ -178,24 +174,24 @@ exodus	MT	37	16	LXX	38:12
 exodus	MT	37	17	LXX	38:13
 exodus	MT	37	18	LXX	38:14
 exodus	MT	37	19	LXX	38:15
-exodus	MT	37	20	LXX	38:16
+exodus	MT	37	20	LXX	--
 exodus	MT	37	21	LXX	38:16
-exodus	MT	37	22	LXX	38:16
+exodus	MT	37	22	LXX	--
 exodus	MT	37	23	LXX	38:17
 exodus	MT	37	24	LXX	--
 exodus	MT	37	25	LXX	--
 exodus	MT	37	26	LXX	--
-exodus	MT	37	27	LXX	38:18
+exodus	MT	37	27	LXX	--
 exodus	MT	37	28	LXX	38:18
-exodus	MT	37	29	LXX	--
+exodus	MT	37	29	LXX	38:25
 exodus	MT	38	1	LXX	--
 exodus	MT	38	2	LXX	--
 exodus	MT	38	3	LXX	--
 exodus	MT	38	4	LXX	--
 exodus	MT	38	5	LXX	38:19
-exodus	MT	38	6	LXX	38:20
-exodus	MT	38	7	LXX	--
-exodus	MT	38	8	LXX	38:21
+exodus	MT	38	6	LXX	38:22
+exodus	MT	38	7	LXX	38:24
+exodus	MT	38	8	LXX	--
 exodus	MT	38	9	LXX	37:7
 exodus	MT	38	10	LXX	37:8
 exodus	MT	38	11	LXX	37:9
@@ -217,7 +213,7 @@ exodus	MT	38	26	LXX	39:3
 exodus	MT	38	27	LXX	39:4-5
 exodus	MT	38	28	LXX	39:6
 exodus	MT	38	29	LXX	39:7
-exodus	MT	38	30	LXX	39:8
+exodus	MT	38	30	LXX	39:10+39:8
 exodus	MT	38	31	LXX	39:9
 exodus	MT	39	1	LXX	39:11-13
 exodus	MT	39	2	LXX	36:9
@@ -257,29 +253,24 @@ exodus	MT	39	35	LXX	39:15
 exodus	MT	39	36	LXX	--
 exodus	MT	39	37	LXX	39:16-17
 exodus	MT	39	38	LXX	39:18
-exodus	MT	39	39	LXX	39:19
+exodus	MT	39	39	LXX	38:23
 exodus	MT	39	40	LXX	39:20-21
 exodus	MT	39	41	LXX	--
 exodus	MT	39	42	LXX	39:22
 exodus	MT	39	43	LXX	39:23
-exodus	MT	40	7	LXX	38:23
+exodus	MT	40	7	LXX	40:6
 exodus	MT	40	11	LXX	38:26
 exodus	MT	40	28	LXX	40:29
 exodus	MT	40	30	LXX	--
 exodus	MT	40	31	LXX	--
 exodus	MT	40	32	LXX	--
 exodus	LXX	25	5	MT	25:5-6
-exodus	LXX	28	22	MT	28:22-23
-exodus	LXX	35	16	MT	35:15-16
-exodus	LXX	38	9	MT	37:10-11
+exodus	LXX	28	29	MT	28:29-30
+exodus	LXX	37	1	MT	--
 exodus	LXX	38	11	MT	37:14-15
-exodus	LXX	38	16	MT	37:20-22
-exodus	LXX	38	18	MT	37:27-28
-exodus	LXX	38	22	MT	--
-exodus	LXX	38	24	MT	--
-exodus	LXX	38	25	MT	--
 exodus	LXX	38	27	MT	--
-exodus	LXX	39	10	MT	--
+exodus	LXX	39	19	MT	--
+exodus	LXX	40	6	MT	40:6-7
 exodus	LXX	40	29	MT	40:28-29
 leviticus	MT	6	1	LXX	5:20
 leviticus	MT	6	2	LXX	5:21
@@ -323,10 +314,7 @@ leviticus	MT	8	27	LXX	8:26
 leviticus	MT	8	28	LXX	8:27
 leviticus	MT	8	29	LXX	8:28
 leviticus	MT	8	30	LXX	8:29-30
-leviticus	MT	11	15	LXX	11:16
-leviticus	MT	11	16	LXX	11:15-16
 leviticus	LXX	8	18	MT	8:18-19
-leviticus	LXX	11	16	MT	11:15-16
 numbers	MT	1	24	LXX	1:36
 numbers	MT	1	25	LXX	1:37
 numbers	MT	1	26	LXX	1:24
@@ -477,34 +465,32 @@ deuteronomy	MT	23	21	LXX	23:22
 deuteronomy	MT	23	22	LXX	23:23
 deuteronomy	MT	23	23	LXX	23:24
 deuteronomy	MT	23	24	LXX	23:26
-deuteronomy	MT	32	28	LXX	32:28-29
-deuteronomy	MT	32	29	LXX	--
 joshua	MT	6	4	LXX	--
 joshua	MT	8	13	LXX	8:14
 joshua	MT	8	14	LXX	8:15
 joshua	MT	8	15	LXX	--
 joshua	MT	8	26	LXX	--
-joshua	MT	8	30	LXX	9:1
-joshua	MT	8	31	LXX	9:2
-joshua	MT	8	32	LXX	9:2
-joshua	MT	8	33	LXX	--
-joshua	MT	8	34	LXX	--
-joshua	MT	8	35	LXX	--
-joshua	MT	9	1	LXX	--
-joshua	MT	9	2	LXX	--
+joshua	MT	8	30	LXX	9:2a
+joshua	MT	8	31	LXX	9:2b
+joshua	MT	8	32	LXX	9:2c
+joshua	MT	8	33	LXX	9:2d
+joshua	MT	8	34	LXX	9:2e
+joshua	MT	8	35	LXX	9:2f
 joshua	MT	10	15	LXX	--
 joshua	MT	10	43	LXX	--
 joshua	MT	13	33	LXX	--
+joshua	MT	19	47	LXX	19:48
+joshua	MT	19	48	LXX	19:47
 joshua	MT	20	4	LXX	--
 joshua	MT	20	5	LXX	--
 joshua	MT	20	6	LXX	--
 joshua	MT	24	29	LXX	24:30
 joshua	MT	24	30	LXX	24:31
 joshua	MT	24	31	LXX	24:29
-joshua	LXX	9	2	MT	8:31-32
+joshua	LXX	9	2	MT	9:2+8:30-35
 1 samuel	MT	13	1	LXX	--
 1 samuel	MT	17	41	LXX	--
-1 samuel	MT	17	50	LXX	17:49
+1 samuel	MT	17	50	LXX	--
 1 samuel	MT	17	55	LXX	--
 1 samuel	MT	17	56	LXX	--
 1 samuel	MT	17	57	LXX	--
@@ -521,7 +507,7 @@ joshua	LXX	9	2	MT	8:31-32
 1 samuel	MT	18	18	LXX	--
 1 samuel	MT	18	19	LXX	--
 1 samuel	MT	18	30	LXX	--
-1 samuel	MT	20	42	LXX	20:42-21:1
+1 samuel	MT	20	42	LXX	20:42+21:1
 1 samuel	MT	21	1	LXX	21:2
 1 samuel	MT	21	2	LXX	21:3
 1 samuel	MT	21	3	LXX	21:4
@@ -561,7 +547,6 @@ joshua	LXX	9	2	MT	8:31-32
 1 samuel	MT	24	20	LXX	24:21
 1 samuel	MT	24	21	LXX	24:22
 1 samuel	MT	24	22	LXX	24:23
-1 samuel	LXX	17	49	MT	17:49-50
 1 samuel	LXX	23	13	MT	23:12-13
 2 samuel	MT	18	33	LXX	19:1
 2 samuel	MT	19	1	LXX	19:2
@@ -607,24 +592,23 @@ joshua	LXX	9	2	MT	8:31-32
 2 samuel	MT	19	41	LXX	19:42
 2 samuel	MT	19	42	LXX	19:43
 2 samuel	MT	19	43	LXX	19:44
-2 samuel	MT	23	29	LXX	--
 2 samuel	MT	23	30	LXX	--
-2 samuel	MT	23	31	LXX	23:29
-1 kings	MT	3	1	LXX	--
-1 kings	MT	4	17	LXX	--
+2 samuel	MT	23	31	LXX	--
+1 kings	MT	3	1	LXX	5:14a+2:35c+2:46l
+1 kings	MT	4	17	LXX	4:19
 1 kings	MT	4	18	LXX	4:17
 1 kings	MT	4	19	LXX	4:18
-1 kings	MT	4	20	LXX	4:19
-1 kings	MT	4	21	LXX	5:1
+1 kings	MT	4	20	LXX	2:46a
+1 kings	MT	4	21	LXX	10:26a+5:1+2:46b+2:46k
 1 kings	MT	4	22	LXX	5:2
 1 kings	MT	4	23	LXX	5:3
 1 kings	MT	4	24	LXX	5:4
-1 kings	MT	4	25	LXX	--
-1 kings	MT	4	26	LXX	--
+1 kings	MT	4	25	LXX	2:46g
+1 kings	MT	4	26	LXX	2:46i
 1 kings	MT	4	27	LXX	--
 1 kings	MT	4	28	LXX	--
-1 kings	MT	4	29	LXX	5:9
-1 kings	MT	4	30	LXX	5:10
+1 kings	MT	4	29	LXX	2:35a
+1 kings	MT	4	30	LXX	2:35b
 1 kings	MT	4	31	LXX	5:11
 1 kings	MT	4	32	LXX	5:12
 1 kings	MT	4	33	LXX	5:13
@@ -645,7 +629,7 @@ joshua	LXX	9	2	MT	8:31-32
 1 kings	MT	5	14	LXX	5:28
 1 kings	MT	5	15	LXX	5:29
 1 kings	MT	5	16	LXX	5:30
-1 kings	MT	5	17	LXX	5:32
+1 kings	MT	5	17	LXX	6:1a
 1 kings	MT	5	18	LXX	5:32
 1 kings	MT	6	11	LXX	--
 1 kings	MT	6	12	LXX	--
@@ -653,11 +637,10 @@ joshua	LXX	9	2	MT	8:31-32
 1 kings	MT	6	14	LXX	7:50
 1 kings	MT	6	18	LXX	--
 1 kings	MT	6	31	LXX	--
-1 kings	MT	6	32	LXX	6:31
+1 kings	MT	6	32	LXX	--
 1 kings	MT	6	33	LXX	6:31
-1 kings	MT	6	36	LXX	--
-1 kings	MT	6	37	LXX	--
-1 kings	MT	6	38	LXX	--
+1 kings	MT	6	37	LXX	6:1c
+1 kings	MT	6	38	LXX	6:1d
 1 kings	MT	7	1	LXX	7:38
 1 kings	MT	7	2	LXX	7:39
 1 kings	MT	7	3	LXX	7:40
@@ -669,17 +652,17 @@ joshua	LXX	9	2	MT	8:31-32
 1 kings	MT	7	9	LXX	7:46
 1 kings	MT	7	10	LXX	7:47
 1 kings	MT	7	11	LXX	7:48
-1 kings	MT	7	12	LXX	6:36
+1 kings	MT	7	12	LXX	7:49
 1 kings	MT	7	13	LXX	7:1
 1 kings	MT	7	14	LXX	7:2
 1 kings	MT	7	15	LXX	7:3
 1 kings	MT	7	16	LXX	7:4
 1 kings	MT	7	17	LXX	7:5
 1 kings	MT	7	18	LXX	7:5
-1 kings	MT	7	19	LXX	7:6
+1 kings	MT	7	19	LXX	--
 1 kings	MT	7	20	LXX	7:6
 1 kings	MT	7	21	LXX	7:7
-1 kings	MT	7	22	LXX	7:8-9
+1 kings	MT	7	22	LXX	7:8
 1 kings	MT	7	23	LXX	7:10
 1 kings	MT	7	24	LXX	7:11
 1 kings	MT	7	25	LXX	7:13
@@ -712,16 +695,16 @@ joshua	LXX	9	2	MT	8:31-32
 1 kings	MT	8	12	LXX	--
 1 kings	MT	8	13	LXX	--
 1 kings	MT	9	15	LXX	--
-1 kings	MT	9	16	LXX	--
-1 kings	MT	9	17	LXX	--
+1 kings	MT	9	16	LXX	5:14b
+1 kings	MT	9	17	LXX	2:35i
 1 kings	MT	9	18	LXX	--
-1 kings	MT	9	19	LXX	--
-1 kings	MT	9	20	LXX	--
-1 kings	MT	9	21	LXX	--
-1 kings	MT	9	22	LXX	--
+1 kings	MT	9	19	LXX	10:22a
+1 kings	MT	9	20	LXX	10:22b
+1 kings	MT	9	21	LXX	10:22b
+1 kings	MT	9	22	LXX	10:22c
 1 kings	MT	9	23	LXX	--
-1 kings	MT	9	24	LXX	--
-1 kings	MT	9	25	LXX	--
+1 kings	MT	9	24	LXX	2:35f
+1 kings	MT	9	25	LXX	2:35g
 1 kings	MT	11	3	LXX	--
 1 kings	MT	11	5	LXX	--
 1 kings	MT	11	6	LXX	11:8
@@ -753,7 +736,7 @@ joshua	LXX	9	2	MT	8:31-32
 1 kings	MT	14	18	LXX	--
 1 kings	MT	14	19	LXX	--
 1 kings	MT	14	20	LXX	--
-1 kings	MT	15	6	LXX	15:5
+1 kings	MT	15	6	LXX	--
 1 kings	MT	15	32	LXX	--
 1 kings	MT	20	1	LXX	21:1
 1 kings	MT	20	2	LXX	21:2
@@ -830,20 +813,25 @@ joshua	LXX	9	2	MT	8:31-32
 1 kings	MT	22	43	LXX	22:43-44
 1 kings	MT	22	44	LXX	22:45
 1 kings	MT	22	45	LXX	22:46
-1 kings	MT	22	46	LXX	--
-1 kings	MT	22	47	LXX	--
-1 kings	MT	22	48	LXX	--
-1 kings	MT	22	49	LXX	--
+1 kings	MT	22	46	LXX	16:28d
+1 kings	MT	22	47	LXX	16:28e
+1 kings	MT	22	48	LXX	16:28f
+1 kings	MT	22	49	LXX	16:28g
 1 kings	MT	22	50	LXX	22:51
 1 kings	MT	22	51	LXX	22:52
 1 kings	MT	22	52	LXX	22:53
 1 kings	MT	22	53	LXX	22:54
-1 kings	LXX	5	32	MT	5:17-18
-1 kings	LXX	6	31	MT	6:32-33
+1 kings	LXX	2	35	MT	2:35+3:1+4:29-30+9:17+9:24-25
+1 kings	LXX	2	46	MT	2:46+3:1+4:20-21+4:25-26
+1 kings	LXX	5	9	MT	--
+1 kings	LXX	5	10	MT	--
+1 kings	LXX	5	14	MT	4:34+3:1+9:16
+1 kings	LXX	6	1	MT	6:1+5:17+6:37-38
 1 kings	LXX	7	5	MT	7:17-18
-1 kings	LXX	7	6	MT	7:19-20
-1 kings	LXX	7	49	MT	--
-1 kings	LXX	15	5	MT	15:5-6
+1 kings	LXX	7	9	MT	--
+1 kings	LXX	10	22	MT	10:22+9:19-22
+1 kings	LXX	10	26	MT	10:26+4:21
+1 kings	LXX	16	28	MT	16:28+22:46-49
 2 kings	MT	11	21	LXX	12:1
 2 kings	MT	12	1	LXX	12:2
 2 kings	MT	12	2	LXX	12:3
@@ -998,7 +986,7 @@ joshua	LXX	9	2	MT	8:31-32
 1 chronicles	MT	12	38	LXX	12:39
 1 chronicles	MT	12	39	LXX	12:40
 1 chronicles	MT	12	40	LXX	12:41
-1 chronicles	MT	16	24	LXX	16:23
+1 chronicles	MT	16	24	LXX	16:23a
 1 chronicles	LXX	16	23	MT	16:23-24
 2 chronicles	MT	2	1	LXX	1:18
 2 chronicles	MT	2	2	LXX	2:1
@@ -1036,6 +1024,7 @@ joshua	LXX	9	2	MT	8:31-32
 2 chronicles	MT	14	15	LXX	14:14
 2 chronicles	MT	27	8	LXX	--
 2 chronicles	LXX	3	11	MT	3:11-12
+ezra	MT	2	58	LXX	17:60+2:58
 ezra	LXX	11	1	MT	--
 ezra	LXX	11	2	MT	--
 ezra	LXX	11	3	MT	--
@@ -1217,7 +1206,6 @@ ezra	LXX	17	56	MT	--
 ezra	LXX	17	57	MT	--
 ezra	LXX	17	58	MT	--
 ezra	LXX	17	59	MT	--
-ezra	LXX	17	60	MT	--
 ezra	LXX	17	61	MT	--
 ezra	LXX	17	62	MT	--
 ezra	LXX	17	63	MT	--
@@ -1449,14 +1437,9 @@ job	MT	11	3	LXX	--
 job	MT	22	2	LXX	22:3
 job	MT	23	13	LXX	--
 job	MT	23	14	LXX	23:13
-job	MT	31	10	LXX	31:10-11
-job	MT	31	11	LXX	--
-job	MT	32	21	LXX	32:21-22
-job	MT	32	22	LXX	--
 job	MT	35	3	LXX	--
 job	MT	36	16	LXX	36:17
-job	MT	39	23	LXX	--
-job	MT	39	24	LXX	39:23-24
+job	MT	36	17	LXX	--
 job	MT	41	1	LXX	40:25
 job	MT	41	2	LXX	40:26
 job	MT	41	3	LXX	40:27
@@ -1496,7 +1479,6 @@ job	LXX	11	2	MT	--
 job	LXX	22	2	MT	--
 job	LXX	22	3	MT	22:2-3
 job	LXX	36	16	MT	--
-job	LXX	36	17	MT	36:16-17
 psalms	MT	3	1	LXX	3:2
 psalms	MT	3	2	LXX	3:3
 psalms	MT	3	3	LXX	3:4
@@ -2994,7 +2976,7 @@ psalms	MT	94	20	LXX	93:20
 psalms	MT	94	21	LXX	93:21
 psalms	MT	94	22	LXX	93:22
 psalms	MT	94	23	LXX	93:23
-psalms	MT	95	1	LXX	--
+psalms	MT	95	1	LXX	94:1
 psalms	MT	95	2	LXX	94:2
 psalms	MT	95	3	LXX	94:3
 psalms	MT	95	4	LXX	94:4
@@ -3048,7 +3030,7 @@ psalms	MT	99	6	LXX	98:6
 psalms	MT	99	7	LXX	98:7
 psalms	MT	99	8	LXX	98:8
 psalms	MT	99	9	LXX	98:9
-psalms	MT	100	1	LXX	--
+psalms	MT	100	1	LXX	99:1
 psalms	MT	100	2	LXX	99:2
 psalms	MT	100	3	LXX	99:3
 psalms	MT	100	4	LXX	99:4
@@ -3401,7 +3383,7 @@ psalms	MT	116	10	LXX	115:1
 psalms	MT	116	11	LXX	115:2
 psalms	MT	116	12	LXX	115:3
 psalms	MT	116	13	LXX	115:4
-psalms	MT	116	14	LXX	115:4
+psalms	MT	116	14	LXX	115:4a
 psalms	MT	116	15	LXX	115:6
 psalms	MT	116	16	LXX	115:7
 psalms	MT	116	17	LXX	115:8
@@ -3557,8 +3539,8 @@ psalms	MT	119	116	LXX	118:116
 psalms	MT	119	117	LXX	118:117
 psalms	MT	119	118	LXX	118:118
 psalms	MT	119	119	LXX	118:119
-psalms	MT	119	120	LXX	118:120-121
-psalms	MT	119	121	LXX	--
+psalms	MT	119	120	LXX	118:120
+psalms	MT	119	121	LXX	118:121
 psalms	MT	119	122	LXX	118:122
 psalms	MT	119	123	LXX	118:123
 psalms	MT	119	124	LXX	118:124
@@ -3779,7 +3761,7 @@ psalms	MT	138	5	LXX	137:5
 psalms	MT	138	6	LXX	137:6
 psalms	MT	138	7	LXX	137:7
 psalms	MT	138	8	LXX	137:8
-psalms	MT	139	1	LXX	--
+psalms	MT	139	1	LXX	138:1
 psalms	MT	139	2	LXX	138:2
 psalms	MT	139	3	LXX	138:3
 psalms	MT	139	4	LXX	138:4
@@ -3981,14 +3963,11 @@ psalms	LXX	84	1	MT	85:1
 psalms	LXX	87	1	MT	88:1
 psalms	LXX	88	1	MT	89:1
 psalms	LXX	91	1	MT	92:1
-psalms	LXX	94	1	MT	95:2
-psalms	LXX	99	1	MT	100:2
 psalms	LXX	101	1	MT	102:1
 psalms	LXX	106	38	MT	107:38-39
 psalms	LXX	106	39	MT	--
 psalms	LXX	107	1	MT	108:1
 psalms	LXX	115	4	MT	116:13-14
-psalms	LXX	138	1	MT	139:2
 psalms	LXX	139	1	MT	140:1
 psalms	LXX	141	1	MT	142:1
 psalms	LXX	151	1	MT	--
@@ -4004,15 +3983,16 @@ proverbs	MT	7	7	LXX	7:6
 proverbs	MT	7	8	LXX	7:7
 proverbs	MT	7	9	LXX	7:8-9
 proverbs	MT	8	33	LXX	--
+proverbs	MT	10	5	LXX	10:5+10:4a
 proverbs	MT	11	3	LXX	--
 proverbs	MT	11	4	LXX	11:3
 proverbs	MT	13	6	LXX	--
-proverbs	MT	15	31	LXX	15:32
+proverbs	MT	15	31	LXX	--
 proverbs	MT	16	1	LXX	--
 proverbs	MT	16	2	LXX	--
 proverbs	MT	16	3	LXX	--
 proverbs	MT	16	4	LXX	16:2
-proverbs	MT	16	6	LXX	16:7
+proverbs	MT	16	6	LXX	15:27a+16:7
 proverbs	MT	16	7	LXX	16:8
 proverbs	MT	16	8	LXX	16:9
 proverbs	MT	16	9	LXX	--
@@ -4026,26 +4006,27 @@ proverbs	MT	20	16	LXX	--
 proverbs	MT	20	17	LXX	--
 proverbs	MT	20	18	LXX	--
 proverbs	MT	20	19	LXX	--
-proverbs	MT	20	20	LXX	--
-proverbs	MT	20	21	LXX	--
-proverbs	MT	20	22	LXX	--
+proverbs	MT	20	20	LXX	20:9a
+proverbs	MT	20	21	LXX	20:9b
+proverbs	MT	20	22	LXX	20:9c
 proverbs	MT	21	5	LXX	--
 proverbs	MT	22	6	LXX	--
 proverbs	MT	23	23	LXX	--
+proverbs	MT	28	17	LXX	28:17a
 proverbs	MT	30	1	LXX	--
 proverbs	MT	30	2	LXX	--
-proverbs	MT	30	3	LXX	--
-proverbs	MT	30	4	LXX	--
-proverbs	MT	30	5	LXX	--
-proverbs	MT	30	6	LXX	--
-proverbs	MT	30	7	LXX	--
-proverbs	MT	30	8	LXX	--
-proverbs	MT	30	9	LXX	--
-proverbs	MT	30	10	LXX	--
-proverbs	MT	30	11	LXX	--
-proverbs	MT	30	12	LXX	--
-proverbs	MT	30	13	LXX	--
-proverbs	MT	30	14	LXX	--
+proverbs	MT	30	3	LXX	24:22h
+proverbs	MT	30	4	LXX	24:22i
+proverbs	MT	30	5	LXX	24:22k
+proverbs	MT	30	6	LXX	24:22l
+proverbs	MT	30	7	LXX	24:22m
+proverbs	MT	30	8	LXX	24:22n
+proverbs	MT	30	9	LXX	24:22o
+proverbs	MT	30	10	LXX	24:22p
+proverbs	MT	30	11	LXX	24:22q
+proverbs	MT	30	12	LXX	24:22r
+proverbs	MT	30	13	LXX	24:22s
+proverbs	MT	30	14	LXX	24:22t
 proverbs	MT	30	15	LXX	24:35
 proverbs	MT	30	16	LXX	24:36
 proverbs	MT	30	17	LXX	24:37
@@ -4077,7 +4058,10 @@ proverbs	MT	31	9	LXX	24:62
 proverbs	MT	31	26	LXX	31:27
 proverbs	MT	31	27	LXX	31:26
 proverbs	LXX	7	6	MT	7:6-7
-proverbs	LXX	15	32	MT	15:31-32
+proverbs	LXX	10	4	MT	10:4-5
+proverbs	LXX	15	27	MT	15:27+16:6
+proverbs	LXX	20	9	MT	20:9+20:20-22
+proverbs	LXX	24	22	MT	24:22+30:3-14
 ecclesiastes	MT	5	1	LXX	4:17
 ecclesiastes	MT	5	2	LXX	5:1
 ecclesiastes	MT	5	3	LXX	5:2
@@ -4113,6 +4097,7 @@ song of solomon	MT	7	11	LXX	7:12
 song of solomon	MT	7	12	LXX	7:13
 song of solomon	MT	7	13	LXX	7:14
 isaiah	MT	2	22	LXX	--
+isaiah	MT	3	19	LXX	--
 isaiah	MT	3	20	LXX	3:19
 isaiah	MT	3	21	LXX	3:20
 isaiah	MT	9	1	LXX	8:23
@@ -4136,6 +4121,7 @@ isaiah	MT	9	18	LXX	9:17
 isaiah	MT	9	19	LXX	9:18
 isaiah	MT	9	20	LXX	9:19
 isaiah	MT	9	21	LXX	9:20
+isaiah	MT	14	6	LXX	--
 isaiah	MT	14	7	LXX	14:6
 isaiah	MT	56	12	LXX	--
 isaiah	MT	64	1	LXX	63:19
@@ -4150,13 +4136,11 @@ isaiah	MT	64	9	LXX	64:8
 isaiah	MT	64	10	LXX	64:9
 isaiah	MT	64	11	LXX	64:10
 isaiah	MT	64	12	LXX	64:11
-isaiah	LXX	3	19	MT	3:19-20
 isaiah	LXX	3	21	MT	--
-isaiah	LXX	14	6	MT	14:6-7
 isaiah	LXX	14	7	MT	--
-isaiah	LXX	63	19	MT	63:19-64:1
+isaiah	LXX	63	19	MT	63:19+64:1
 jeremiah	MT	2	1	LXX	--
-jeremiah	MT	7	1	LXX	7:2
+jeremiah	MT	7	1	LXX	--
 jeremiah	MT	8	11	LXX	--
 jeremiah	MT	8	12	LXX	--
 jeremiah	MT	9	1	LXX	8:23
@@ -4188,7 +4172,7 @@ jeremiah	MT	9	26	LXX	9:25
 jeremiah	MT	10	6	LXX	--
 jeremiah	MT	10	7	LXX	--
 jeremiah	MT	10	8	LXX	--
-jeremiah	MT	10	10	LXX	--
+jeremiah	MT	10	10	LXX	10:9a
 jeremiah	MT	11	7	LXX	--
 jeremiah	MT	16	1	LXX	--
 jeremiah	MT	16	2	LXX	16:1
@@ -4197,8 +4181,8 @@ jeremiah	MT	17	1	LXX	--
 jeremiah	MT	17	2	LXX	--
 jeremiah	MT	17	3	LXX	--
 jeremiah	MT	17	4	LXX	--
-jeremiah	MT	23	7	LXX	--
-jeremiah	MT	23	8	LXX	--
+jeremiah	MT	23	7	LXX	23:40a
+jeremiah	MT	23	8	LXX	23:40b
 jeremiah	MT	25	14	LXX	--
 jeremiah	MT	25	15	LXX	32:15
 jeremiah	MT	25	16	LXX	32:16
@@ -4333,7 +4317,7 @@ jeremiah	MT	30	11	LXX	37:12
 jeremiah	MT	30	12	LXX	--
 jeremiah	MT	30	13	LXX	37:13
 jeremiah	MT	30	14	LXX	37:14
-jeremiah	MT	30	15	LXX	37:14
+jeremiah	MT	30	15	LXX	--
 jeremiah	MT	30	16	LXX	37:16
 jeremiah	MT	30	17	LXX	37:17
 jeremiah	MT	30	18	LXX	37:18
@@ -4578,7 +4562,7 @@ jeremiah	MT	38	28	LXX	45:28
 jeremiah	MT	39	1	LXX	46:1
 jeremiah	MT	39	2	LXX	46:2
 jeremiah	MT	39	3	LXX	46:3
-jeremiah	MT	39	4	LXX	46:3
+jeremiah	MT	39	4	LXX	--
 jeremiah	MT	39	5	LXX	--
 jeremiah	MT	39	6	LXX	--
 jeremiah	MT	39	7	LXX	--
@@ -4812,7 +4796,7 @@ jeremiah	MT	49	30	LXX	30:25
 jeremiah	MT	49	31	LXX	30:26
 jeremiah	MT	49	32	LXX	30:27
 jeremiah	MT	49	33	LXX	30:28
-jeremiah	MT	49	34	LXX	25:14
+jeremiah	MT	49	34	LXX	25:20+25:14
 jeremiah	MT	49	35	LXX	25:15
 jeremiah	MT	49	36	LXX	25:16
 jeremiah	MT	49	37	LXX	25:17
@@ -4933,19 +4917,15 @@ jeremiah	MT	52	3	LXX	--
 jeremiah	MT	52	15	LXX	--
 jeremiah	MT	52	28	LXX	--
 jeremiah	MT	52	29	LXX	--
-jeremiah	MT	52	30	LXX	52:31
-jeremiah	LXX	7	2	MT	7:1-2
-jeremiah	LXX	25	20	MT	--
+jeremiah	MT	52	30	LXX	--
+jeremiah	LXX	10	9	MT	10:9-10
+jeremiah	LXX	23	40	MT	23:40+23:7-8
 jeremiah	LXX	34	14	MT	27:13-14
-jeremiah	LXX	37	14	MT	30:14-15
-jeremiah	LXX	46	3	MT	39:3-4
-jeremiah	LXX	52	31	MT	52:30-31
-lamentations	MT	3	21	LXX	--
-lamentations	MT	3	22	LXX	3:21
-lamentations	MT	3	23	LXX	3:21
-lamentations	MT	3	24	LXX	3:21
+lamentations	MT	3	22	LXX	3:21a
+lamentations	MT	3	23	LXX	3:21b
+lamentations	MT	3	24	LXX	3:21c
 lamentations	MT	3	29	LXX	--
-lamentations	LXX	3	21	MT	3:22-24
+lamentations	LXX	3	21	MT	3:21-24
 ezekiel	MT	1	14	LXX	1:13
 ezekiel	MT	7	3	LXX	7:7
 ezekiel	MT	7	4	LXX	7:8
@@ -4957,8 +4937,6 @@ ezekiel	MT	7	9	LXX	7:6
 ezekiel	MT	10	14	LXX	--
 ezekiel	MT	11	11	LXX	11:10
 ezekiel	MT	11	12	LXX	--
-ezekiel	MT	13	7	LXX	13:7-8
-ezekiel	MT	13	8	LXX	13:7
 ezekiel	MT	20	45	LXX	21:1
 ezekiel	MT	20	46	LXX	21:2
 ezekiel	MT	20	47	LXX	21:3
@@ -4996,14 +4974,12 @@ ezekiel	MT	21	29	LXX	21:34
 ezekiel	MT	21	30	LXX	21:35
 ezekiel	MT	21	31	LXX	21:36
 ezekiel	MT	21	32	LXX	21:37
-ezekiel	MT	27	31	LXX	27:30
+ezekiel	MT	27	31	LXX	--
 ezekiel	MT	32	19	LXX	--
 ezekiel	MT	33	26	LXX	--
 ezekiel	MT	40	30	LXX	40:29
 ezekiel	LXX	1	13	MT	1:13-14
 ezekiel	LXX	11	10	MT	11:10-11
-ezekiel	LXX	13	7	MT	13:7-8
-ezekiel	LXX	27	30	MT	27:30-31
 ezekiel	LXX	40	29	MT	40:29-30
 daniel	MT	3	24	LXX	3:91
 daniel	MT	3	25	LXX	3:92
@@ -5180,9 +5156,6 @@ joel	MT	3	18	LXX	4:18
 joel	MT	3	19	LXX	4:19
 joel	MT	3	20	LXX	4:20
 joel	MT	3	21	LXX	4:21
-obadiah	MT	1	1	LXX	1:1-2
-obadiah	MT	1	2	LXX	1:3
-obadiah	LXX	1	3	MT	1:2-3
 jonah	MT	1	17	LXX	2:1
 jonah	MT	2	1	LXX	2:2
 jonah	MT	2	2	LXX	2:3
@@ -5246,116 +5219,10 @@ malachi	MT	4	3	LXX	3:21
 malachi	MT	4	4	LXX	3:24
 malachi	MT	4	5	LXX	3:22
 malachi	MT	4	6	LXX	3:23
-wisdom of solomon	MT	19	14	LXX	19:14-15
-wisdom of solomon	MT	19	15	LXX	--
-baruch	MT	6	1	LXX	--
-baruch	MT	6	2	LXX	--
-baruch	MT	6	3	LXX	--
-baruch	MT	6	4	LXX	--
-baruch	MT	6	5	LXX	--
-baruch	MT	6	6	LXX	--
-baruch	MT	6	7	LXX	--
-baruch	MT	6	8	LXX	--
-baruch	MT	6	9	LXX	--
-baruch	MT	6	10	LXX	--
-baruch	MT	6	11	LXX	--
-baruch	MT	6	12	LXX	--
-baruch	MT	6	13	LXX	--
-baruch	MT	6	14	LXX	--
-baruch	MT	6	15	LXX	--
-baruch	MT	6	16	LXX	--
-baruch	MT	6	17	LXX	--
-baruch	MT	6	18	LXX	--
-baruch	MT	6	19	LXX	--
-baruch	MT	6	20	LXX	--
-baruch	MT	6	21	LXX	--
-baruch	MT	6	22	LXX	--
-baruch	MT	6	23	LXX	--
-baruch	MT	6	24	LXX	--
-baruch	MT	6	25	LXX	--
-baruch	MT	6	26	LXX	--
-baruch	MT	6	27	LXX	--
-baruch	MT	6	28	LXX	--
-baruch	MT	6	29	LXX	--
-baruch	MT	6	30	LXX	--
-baruch	MT	6	31	LXX	--
-baruch	MT	6	32	LXX	--
-baruch	MT	6	33	LXX	--
-baruch	MT	6	34	LXX	--
-baruch	MT	6	35	LXX	--
-baruch	MT	6	36	LXX	--
-baruch	MT	6	37	LXX	--
-baruch	MT	6	38	LXX	--
-baruch	MT	6	39	LXX	--
-baruch	MT	6	40	LXX	--
-baruch	MT	6	41	LXX	--
-baruch	MT	6	42	LXX	--
-baruch	MT	6	43	LXX	--
-baruch	MT	6	44	LXX	--
-baruch	MT	6	45	LXX	--
-baruch	MT	6	46	LXX	--
-baruch	MT	6	47	LXX	--
-baruch	MT	6	48	LXX	--
-baruch	MT	6	49	LXX	--
-baruch	MT	6	50	LXX	--
-baruch	MT	6	51	LXX	--
-baruch	MT	6	52	LXX	--
-baruch	MT	6	53	LXX	--
-baruch	MT	6	54	LXX	--
-baruch	MT	6	55	LXX	--
-baruch	MT	6	56	LXX	--
-baruch	MT	6	57	LXX	--
-baruch	MT	6	58	LXX	--
-baruch	MT	6	59	LXX	--
-baruch	MT	6	60	LXX	--
-baruch	MT	6	61	LXX	--
-baruch	MT	6	62	LXX	--
-baruch	MT	6	63	LXX	--
-baruch	MT	6	64	LXX	--
-baruch	MT	6	65	LXX	--
-baruch	MT	6	66	LXX	--
-baruch	MT	6	67	LXX	--
-baruch	MT	6	68	LXX	--
-baruch	MT	6	69	LXX	--
-baruch	MT	6	70	LXX	--
-baruch	MT	6	71	LXX	--
-baruch	MT	6	72	LXX	--
-baruch	MT	6	73	LXX	--
-4 maccabees	MT	8	28	LXX	8:27
-4 maccabees	MT	8	29	LXX	8:27
-4 maccabees	MT	10	4	LXX	10:3
-4 maccabees	MT	11	7	LXX	11:6
-4 maccabees	MT	11	8	LXX	11:6
-4 maccabees	LXX	8	27	MT	8:27-29
-4 maccabees	LXX	10	3	MT	10:3-4
-4 maccabees	LXX	11	6	MT	11:6-8
-tobit	MT	4	8	LXX	4:7
-tobit	MT	4	9	LXX	--
-tobit	MT	4	10	LXX	--
-tobit	MT	4	11	LXX	--
-tobit	MT	4	12	LXX	--
-tobit	MT	4	13	LXX	--
-tobit	MT	4	14	LXX	--
-tobit	MT	4	15	LXX	--
-tobit	MT	4	16	LXX	--
-tobit	MT	4	17	LXX	--
-tobit	MT	4	18	LXX	--
-tobit	MT	10	7	LXX	10:7-8
-tobit	MT	10	8	LXX	10:9
-tobit	MT	10	9	LXX	10:10
-tobit	MT	10	10	LXX	10:11
-tobit	MT	10	11	LXX	10:12
-tobit	MT	10	12	LXX	10:13
-tobit	MT	13	7	LXX	--
-tobit	MT	13	8	LXX	--
-tobit	MT	13	9	LXX	13:7
-tobit	MT	13	10	LXX	13:7
-tobit	LXX	4	7	MT	4:7-8
-tobit	LXX	13	7	MT	13:9-10
+sirach	MT	1	1	LXX	1:1h
 sirach	MT	3	25	LXX	--
 sirach	MT	6	1	LXX	6:2
-sirach	MT	19	13	LXX	19:13-14
-sirach	MT	19	14	LXX	--
+sirach	MT	6	2	LXX	6:2b
 sirach	MT	20	2	LXX	20:2-3
 sirach	MT	22	7	LXX	22:9
 sirach	MT	22	8	LXX	22:10
@@ -5524,49 +5391,165 @@ sirach	LXX	6	2	MT	6:1-2
 sirach	LXX	30	26	MT	33:17-18
 sirach	LXX	30	40	MT	33:32-33
 sirach	LXX	36	16	MT	--
-esther	MT	4	6	LXX	--
+4 maccabees	MT	8	28	LXX	8:27
+4 maccabees	MT	8	29	LXX	8:27
+4 maccabees	MT	10	4	LXX	10:3a
+4 maccabees	MT	11	7	LXX	11:6a
+4 maccabees	MT	11	8	LXX	11:6b
+4 maccabees	LXX	8	27	MT	8:27-29
+4 maccabees	LXX	10	3	MT	10:3-4
+4 maccabees	LXX	11	6	MT	11:6-8
+esther	MT	1	1	LXX	1:1s
+esther	MT	4	5	LXX	1:1q
+esther	MT	4	6	LXX	4:5
+esther	MT	5	1	LXX	5:1c+5:1e
+esther	MT	5	2	LXX	5:2+5:1f
+esther	MT	8	13	LXX	8:12a+8:13
 esther	MT	9	5	LXX	--
+esther	MT	9	27	LXX	10:3g+10:3h
+esther	MT	9	28	LXX	9:27-28
 esther	MT	9	30	LXX	--
-greek esther	MT	4	17	LXX	--
-greek esther	MT	4	18	LXX	--
-greek esther	MT	4	19	LXX	--
-greek esther	MT	4	20	LXX	--
-greek esther	MT	4	21	LXX	--
-greek esther	MT	4	22	LXX	--
-greek esther	MT	4	23	LXX	--
-greek esther	MT	4	24	LXX	--
-greek esther	MT	4	25	LXX	--
-greek esther	MT	4	26	LXX	--
-greek esther	MT	4	27	LXX	--
-greek esther	MT	4	28	LXX	--
-greek esther	MT	4	29	LXX	--
-greek esther	MT	4	30	LXX	--
-greek esther	MT	4	31	LXX	--
-greek esther	MT	4	32	LXX	--
-greek esther	MT	4	33	LXX	--
-greek esther	MT	4	34	LXX	--
-greek esther	MT	4	35	LXX	--
-greek esther	MT	4	36	LXX	--
-greek esther	MT	4	37	LXX	--
-greek esther	MT	4	38	LXX	--
-greek esther	MT	4	39	LXX	--
-greek esther	MT	4	40	LXX	--
-greek esther	MT	4	41	LXX	--
-greek esther	MT	4	42	LXX	--
-greek esther	MT	4	43	LXX	--
-greek esther	MT	4	44	LXX	--
-greek esther	MT	4	45	LXX	--
-greek esther	MT	4	46	LXX	4:17
-greek esther	MT	4	47	LXX	4:17
-greek esther	MT	10	4	LXX	--
-greek esther	MT	10	5	LXX	--
-greek esther	MT	10	6	LXX	--
-greek esther	MT	10	7	LXX	--
-greek esther	MT	10	8	LXX	--
-greek esther	MT	10	9	LXX	--
-greek esther	MT	10	10	LXX	--
-greek esther	MT	10	11	LXX	--
-greek esther	MT	10	12	LXX	--
-greek esther	MT	10	13	LXX	--
-greek esther	MT	10	14	LXX	--
-greek esther	LXX	4	17	MT	4:46-47
+esther	LXX	1	1	MT	1:1+4:5
+esther	LXX	5	1	MT	5:1-2
+esther	LXX	8	12	MT	8:12-13
+esther	LXX	10	3	MT	10:3+9:27
+greek esther	MT	4	18	LXX	4:17a
+greek esther	MT	4	19	LXX	4:17b
+greek esther	MT	4	20	LXX	4:17c
+greek esther	MT	4	21	LXX	4:17c
+greek esther	MT	4	22	LXX	4:17d
+greek esther	MT	4	23	LXX	4:17d
+greek esther	MT	4	24	LXX	4:17e
+greek esther	MT	4	25	LXX	4:17f
+greek esther	MT	4	26	LXX	4:17g
+greek esther	MT	4	27	LXX	4:17h
+greek esther	MT	4	28	LXX	4:17i
+greek esther	MT	4	29	LXX	4:17k
+greek esther	MT	4	30	LXX	4:17k
+greek esther	MT	4	31	LXX	4:17l
+greek esther	MT	4	32	LXX	4:17l
+greek esther	MT	4	33	LXX	4:17m
+greek esther	MT	4	34	LXX	4:17n
+greek esther	MT	4	35	LXX	4:17n
+greek esther	MT	4	36	LXX	4:17o
+greek esther	MT	4	37	LXX	4:17o
+greek esther	MT	4	38	LXX	4:17p
+greek esther	MT	4	39	LXX	4:17q
+greek esther	MT	4	40	LXX	4:17r
+greek esther	MT	4	41	LXX	4:17s
+greek esther	MT	4	42	LXX	4:17t
+greek esther	MT	4	43	LXX	4:17u
+greek esther	MT	4	44	LXX	4:17w
+greek esther	MT	4	45	LXX	4:17x
+greek esther	MT	4	46	LXX	4:17y
+greek esther	MT	4	47	LXX	4:17z
+greek esther	MT	8	13	LXX	8:12b+8:12c+8:12d+8:12e+8:12f+8:12g+8:12h+8:12i+8:12k+8:12l+8:12m+8:12n+8:12o+8:12p+8:12q+8:12r+8:12s+8:12t+8:12u+8:12x+8:13
+greek esther	MT	10	4	LXX	10:3a
+greek esther	MT	10	5	LXX	10:3b
+greek esther	MT	10	6	LXX	10:3c
+greek esther	MT	10	7	LXX	10:3d
+greek esther	MT	10	8	LXX	10:3e
+greek esther	MT	10	9	LXX	10:3f
+greek esther	MT	10	10	LXX	10:3g
+greek esther	MT	10	11	LXX	10:3h
+greek esther	MT	10	12	LXX	10:3i
+greek esther	MT	10	13	LXX	10:3k
+greek esther	MT	10	14	LXX	10:3l
+greek esther	LXX	4	17	MT	4:17-47
+greek esther	LXX	8	12	MT	8:12-13
+greek esther	LXX	10	3	MT	10:3-14
+baruch	MT	6	1	LXX	--
+baruch	MT	6	2	LXX	--
+baruch	MT	6	3	LXX	--
+baruch	MT	6	4	LXX	--
+baruch	MT	6	5	LXX	--
+baruch	MT	6	6	LXX	--
+baruch	MT	6	7	LXX	--
+baruch	MT	6	8	LXX	--
+baruch	MT	6	9	LXX	--
+baruch	MT	6	10	LXX	--
+baruch	MT	6	11	LXX	--
+baruch	MT	6	12	LXX	--
+baruch	MT	6	13	LXX	--
+baruch	MT	6	14	LXX	--
+baruch	MT	6	15	LXX	--
+baruch	MT	6	16	LXX	--
+baruch	MT	6	17	LXX	--
+baruch	MT	6	18	LXX	--
+baruch	MT	6	19	LXX	--
+baruch	MT	6	20	LXX	--
+baruch	MT	6	21	LXX	--
+baruch	MT	6	22	LXX	--
+baruch	MT	6	23	LXX	--
+baruch	MT	6	24	LXX	--
+baruch	MT	6	25	LXX	--
+baruch	MT	6	26	LXX	--
+baruch	MT	6	27	LXX	--
+baruch	MT	6	28	LXX	--
+baruch	MT	6	29	LXX	--
+baruch	MT	6	30	LXX	--
+baruch	MT	6	31	LXX	--
+baruch	MT	6	32	LXX	--
+baruch	MT	6	33	LXX	--
+baruch	MT	6	34	LXX	--
+baruch	MT	6	35	LXX	--
+baruch	MT	6	36	LXX	--
+baruch	MT	6	37	LXX	--
+baruch	MT	6	38	LXX	--
+baruch	MT	6	39	LXX	--
+baruch	MT	6	40	LXX	--
+baruch	MT	6	41	LXX	--
+baruch	MT	6	42	LXX	--
+baruch	MT	6	43	LXX	--
+baruch	MT	6	44	LXX	--
+baruch	MT	6	45	LXX	--
+baruch	MT	6	46	LXX	--
+baruch	MT	6	47	LXX	--
+baruch	MT	6	48	LXX	--
+baruch	MT	6	49	LXX	--
+baruch	MT	6	50	LXX	--
+baruch	MT	6	51	LXX	--
+baruch	MT	6	52	LXX	--
+baruch	MT	6	53	LXX	--
+baruch	MT	6	54	LXX	--
+baruch	MT	6	55	LXX	--
+baruch	MT	6	56	LXX	--
+baruch	MT	6	57	LXX	--
+baruch	MT	6	58	LXX	--
+baruch	MT	6	59	LXX	--
+baruch	MT	6	60	LXX	--
+baruch	MT	6	61	LXX	--
+baruch	MT	6	62	LXX	--
+baruch	MT	6	63	LXX	--
+baruch	MT	6	64	LXX	--
+baruch	MT	6	65	LXX	--
+baruch	MT	6	66	LXX	--
+baruch	MT	6	67	LXX	--
+baruch	MT	6	68	LXX	--
+baruch	MT	6	69	LXX	--
+baruch	MT	6	70	LXX	--
+baruch	MT	6	71	LXX	--
+baruch	MT	6	72	LXX	--
+baruch	MT	6	73	LXX	--
+tobit	MT	4	8	LXX	4:7a
+tobit	MT	4	9	LXX	4:7b
+tobit	MT	4	10	LXX	4:7c
+tobit	MT	4	11	LXX	4:7d
+tobit	MT	4	12	LXX	4:7e
+tobit	MT	4	13	LXX	4:7f
+tobit	MT	4	14	LXX	4:7g
+tobit	MT	4	15	LXX	4:7h
+tobit	MT	4	16	LXX	4:7i
+tobit	MT	4	17	LXX	4:7k
+tobit	MT	4	18	LXX	4:7l
+tobit	MT	10	7	LXX	10:7-8
+tobit	MT	10	8	LXX	10:9
+tobit	MT	10	9	LXX	10:10
+tobit	MT	10	10	LXX	10:11
+tobit	MT	10	11	LXX	10:12
+tobit	MT	10	12	LXX	10:13
+tobit	MT	13	8	LXX	13:7a
+tobit	MT	13	9	LXX	13:7b
+tobit	MT	13	10	LXX	13:7c
+tobit	LXX	4	7	MT	4:7-18
+tobit	LXX	13	7	MT	13:7-10

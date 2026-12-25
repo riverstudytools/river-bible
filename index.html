@@ -3883,6 +3883,14 @@ var PIVOT_VERSIFICATION = 'MT'; // the standard reference space — see db-queri
 // "not available" rather than guessing.
 function parseVersificationRef(ref){
   if (!ref || ref === '--' || /NotExist/i.test(ref)) return null;
+  // "24:22+30:1-14": separate places that together hold this verse, the main
+  // one first and the rest in `more`. Mirrors db-queries.js.
+  var places = String(ref).split('+');
+  if (places.length > 1){
+    var first = parseVersificationRef(places[0]);
+    if (first) first.more = places.slice(1).map(parseVersificationRef).filter(Boolean);
+    return first;
+  }
   var s = ref.trim();
   var m = /^(\d+):(\d+)([a-z])?/.exec(s);
   if (!m) return null;
@@ -3915,7 +3923,7 @@ function buildVersificationIndex(rows){
     var p = parseVersificationRef(r.toRef);
     idx.fwd[k] = null;
     if (!p) return;
-    p.label = r.toRef;
+    p.label = String(r.toRef).replace(/\+/g, ', ');
     idx.fwd[k] = p;
     if (p.verseEnd != null){
       // A same-chapter multi-verse span is a confident one-to-many
@@ -3930,6 +3938,12 @@ function buildVersificationIndex(rows){
     } else if (!p.approximate) {
       idx.rev[pair + '|' + p.chapter + '|' + p.verse] = { chapter: r.fromChapter, verse: r.fromVerse };
     }
+    (p.more || []).forEach(function(q) {
+      for (var n = q.verse; n <= (q.verseEnd || q.verse); n++) {
+        var key = pair + '|' + q.chapter + '|' + n;
+        if (!idx.rev[key]) idx.rev[key] = { chapter: r.fromChapter, verse: r.fromVerse };
+      }
+    });
   });
   return idx;
 }
@@ -3939,7 +3953,7 @@ function directEdge(idx, chapter, verse, from, to){
   if (k in idx.fwd){
     var p = idx.fwd[k];
     if (!p) return { noEquivalent: true };
-    return { chapter: p.chapter, verse: p.verse, verseEnd: p.verseEnd, subverse: p.subverse, approximate: p.approximate, label: p.label };
+    return { chapter: p.chapter, verse: p.verse, verseEnd: p.verseEnd, subverse: p.subverse, approximate: p.approximate, more: p.more, label: p.label };
   }
   var r = idx.rev[to + '>' + from + '|' + chapter + '|' + verse];
   if (r) return { chapter: r.chapter, verse: r.verse, subverse: '', approximate: false, split: !!r.split, spanStart: r.spanStart, spanEnd: r.spanEnd, label: r.chapter + ':' + r.verse };
@@ -10114,13 +10128,28 @@ function renderWordsCellHtml(words, verse, wordRegistry, footnotes, translationI
   };
 }
 
-function renderVerseCellHtml(cache, bookKey, key, wordRegistry, footnotes){
+// The words of one lettered verse ("24:22k") inside the verse row that holds them all: from the word that carries
+// that superscript letter (import_usfm.py's SUPERSCRIPT_LETTERS) up to the next one. null if it isn't marked.
+var SUBVERSE_MARKS = 'ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖqʳˢᵗᵘᵛʷˣʸᶻ';
+function subverseWords(words, letter){
+  var mark = SUBVERSE_MARKS.charAt(letter.charCodeAt(0) - 97), start = -1;
+  for (var i = 0; i < words.length; i++){
+    var c = (words[i].begQ || '').charAt(0);
+    if (!c || SUBVERSE_MARKS.indexOf(c) === -1) continue;
+    if (start >= 0) return words.slice(start, i);
+    if (c === mark) start = i;
+  }
+  return start >= 0 ? words.slice(start) : null;
+}
+
+function renderVerseCellHtml(cache, bookKey, key, wordRegistry, footnotes, letter){
   var list = cache.byBook[bookKey];
   if (!list) return null;
   var verse = null;
   for (var i = 0; i < list.length; i++){ if (list[i].key === key){ verse = list[i]; break; } }
   if (!verse) return null;
-  return renderWordsCellHtml(verse.words, verse, wordRegistry, footnotes, cache.translationId);
+  var words = (letter && subverseWords(verse.words, letter)) || verse.words;
+  return renderWordsCellHtml(words, verse, wordRegistry, footnotes, cache.translationId);
 }
 
 // Same lookup as renderVerseCellHtml, but rendering only the header or
@@ -10269,8 +10298,15 @@ function renderCompareRangesInto(refs, pane, translationIds, alignVersification)
               cell = null; // already shown on this group's first row
             }
           } else {
-            cell = renderVerseCellHtml(cache, summary.bookKey, resolved.chapter * 1000 + resolved.verse, wordRegistry, footnotes);
+            cell = renderVerseCellHtml(cache, summary.bookKey, resolved.chapter * 1000 + resolved.verse, wordRegistry, footnotes, resolved.subverse);
           }
+          // Text that stands in more than one place ("24:22+30:1-14"): the other places follow the main one.
+          (resolved.more || []).forEach(function(q){
+            for (var qv = q.verse; qv <= (q.verseEnd || q.verse); qv++){
+              var qCell = renderVerseCellHtml(cache, summary.bookKey, q.chapter * 1000 + qv, wordRegistry, footnotes, q.subverse);
+              if (qCell && qCell.html) cell = { html: (cell && cell.html ? cell.html + (qv === q.verse ? ' … ' : ' ') : '') + qCell.html, lang: cell ? cell.lang : qCell.lang };
+            }
+          });
           if (resolved.label && cell && cell.html){
             altRefHtml = '<sup class="vg-altref' + (resolved.approximate ? ' approximate' : '') +
               '" title="Numbered ' + escapeHtml(resolved.label) + ' in this text">' + escapeHtml(resolved.label) + '</sup>';

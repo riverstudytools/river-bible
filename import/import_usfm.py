@@ -594,10 +594,11 @@ def import_usfm_translation(con, translation_id, verse_records):
 
             beg_q = w_obj['beg_q']
             sub = w_obj.get('subverse')
-            if sub and sub != 'a':
+            if sub and (sub != 'a' or pos > 0):
                 # Mark where a lettered subverse (46b, 46c, ...) begins inline,
                 # since it has no verse row of its own to carry the label —
-                # skip 'a' itself, since that's just the verse's normal start.
+                # skip an 'a' that opens the verse, since that's just its normal
+                # start ("20:9" then "20:9a" does get its ᵃ).
                 marker = SUPERSCRIPT_LETTERS.get(sub, sub)
                 beg_q = (marker + ' ' + beg_q).strip() if beg_q else marker
 

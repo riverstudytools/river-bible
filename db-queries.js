@@ -81,6 +81,14 @@ function parseVersificationTag(tag) {
 // back to "not available" for those rather than guessing.
 function parseVersificationRef(ref) {
   if (!ref || ref === '--' || /NotExist/i.test(ref)) return null;
+  // "24:22+30:1-14": separate places that together hold this verse. The first
+  // is the one address callers use; the rest are in `more`.
+  const places = String(ref).split('+');
+  if (places.length > 1) {
+    const first = parseVersificationRef(places[0]);
+    if (first) first.more = places.slice(1).map(parseVersificationRef).filter(Boolean);
+    return first;
+  }
   const s = String(ref).trim();
   const m = /^(\d+):(\d+)([a-z])?/.exec(s);
   if (!m) return null;
@@ -124,7 +132,7 @@ function buildVersificationIndex(rows) {
     const p = parseVersificationRef(r.toRef);
     idx.fwd[k] = null;
     if (!p) return; // '--' or unparseable: recorded as "no equivalent"
-    p.label = r.toRef;
+    p.label = String(r.toRef).replace(/\+/g, ', ');
     idx.fwd[k] = p;
     if (p.verseEnd != null) {
       // A same-chapter multi-verse span ("21:1-2") is a confident,
@@ -139,6 +147,12 @@ function buildVersificationIndex(rows) {
     } else if (!p.approximate) {
       idx.rev[pair + '|' + p.chapter + '|' + p.verse] = { chapter: r.fromChapter, verse: r.fromVerse };
     }
+    (p.more || []).forEach((q) => {
+      for (let n = q.verse; n <= (q.verseEnd || q.verse); n++) {
+        const key = pair + '|' + q.chapter + '|' + n;
+        if (!idx.rev[key]) idx.rev[key] = { chapter: r.fromChapter, verse: r.fromVerse };
+      }
+    });
   });
   return idx;
 }
@@ -152,7 +166,7 @@ function directEdge(idx, chapter, verse, from, to) {
   if (k in idx.fwd) {
     const p = idx.fwd[k];
     if (!p) return { noEquivalent: true };
-    return { chapter: p.chapter, verse: p.verse, verseEnd: p.verseEnd, subverse: p.subverse, approximate: p.approximate, label: p.label };
+    return { chapter: p.chapter, verse: p.verse, verseEnd: p.verseEnd, subverse: p.subverse, approximate: p.approximate, more: p.more, label: p.label };
   }
   const r = idx.rev[to + '>' + from + '|' + chapter + '|' + verse];
   if (r) return { chapter: r.chapter, verse: r.verse, subverse: '', approximate: false, split: !!r.split, spanStart: r.spanStart, spanEnd: r.spanEnd, label: r.chapter + ':' + r.verse };

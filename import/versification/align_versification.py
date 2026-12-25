@@ -41,6 +41,9 @@ English), and the second pass uses it. The path is then tidied:
   - unmatched verses on both sides between the same anchors are paired
     where they share any content, and a skip next to a split becomes two
     1:1 matches (Psalm 5: title, then "Hearken to my words" = MT 5:1);
+  - verses left over on both sides are paired wherever they stand when the
+    words are clear enough (place_strays: Jeremiah 23:7-8 = 23:40a-b), and
+    lettered verses are matched one by one (Proverbs 30:1-14 = 24:22f-t);
   - in Psalms, title verses (LXX numbers most titles as verses 1-2; the
     pivot, WEB alone there, has none) point back at the psalm's verse 1.
 Set ALIGN_DEBUG=Book:chapter to print one chapter's path and best scores.
@@ -51,6 +54,8 @@ format, using River book keys:
     MT  -> <TRAD>  every pivot verse whose number differs in the target:
                    'c:v', 'c:v1-v2' (pivot verse split in two), or '--'
                    (no equivalent: the target text lacks it)
+                   A lettered verse keeps its letter ('24:22k'), and '+' joins
+                   separate places, the main one first ('24:22+30:1-14')
     <TRAD> -> MT   target verses the forward rows can't express: pluses
                    with no pivot verse ('--'), a target verse that holds
                    several pivot verses ('c:v1-v2'), and Psalm titles
@@ -126,6 +131,11 @@ def stem(w):
     return w
 
 
+# import_usfm.py's superscripts for lettered verses, in order ('q' has none and stays a plain q glued to the next word)
+LETTERS = '\u1d43\u1d47\u1d9c\u1d48\u1d49\u1da0\u1d4d\u02b0\u2071\u02b2\u1d4f\u02e1\u1d50\u207f\u1d52\u1d56q\u02b3\u02e2\u1d57\u1d58\u1d5b\u02b7\u02e3\u02b8\u1dbb'
+LETTER_RE = re.compile(r'(?:^|(?<=\s))([' + LETTERS.replace('q', '') + r']|q(?=[A-Z\u201c\u2018]|and |but |for |the ))\s*')
+
+
 def en_tokens(text):
     text = re.sub(r'<[^>]+>', ' ', text or '')
     return [stem(w) for w in re.findall(r'[a-z]+', text.lower()) if w not in STOP and len(w) > 1]
@@ -135,6 +145,7 @@ class Corpus:
     def __init__(self, path):
         self.con = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
         self.books = {name: bid for bid, name in self.con.execute('SELECT id, name FROM books')}
+        self.letters = {}         # book -> the letter of each units() entry
         self.ids = {code: tid for tid, code in self.con.execute('SELECT id, code FROM translations')}
 
     def has(self, code):
@@ -145,6 +156,22 @@ class Corpus:
              f'WHERE v.translation_id IN ({",".join("?" * len(codes))}) '
              f'AND b.testament IN ({",".join("?" * len(testaments))}) ORDER BY b.book_order')
         return [r[0] for r in self.con.execute(q, [self.ids[c] for c in codes] + list(testaments))]
+
+    def units(self, codes, book):
+        """Like english(), but a verse row that holds lettered verses (Proverbs 24:22, 22a ... 22t: the importer
+        puts a superscript letter where each begins) gives one entry per letter, all under the same (c, v)."""
+        d = {}
+        for code in codes:
+            if book not in self.books:
+                continue
+            for c, v, tx in self.con.execute(
+                    'SELECT chapter, verse, text FROM verse_text WHERE translation_id = ? AND book_id = ?',
+                    (self.ids[code], self.books[book])):
+                parts = LETTER_RE.split(tx or '')
+                for letter, part in zip([''] + parts[1::2], parts[0::2]):
+                    d.setdefault((c, v, LETTERS.find(letter) if letter else -1), []).extend(en_tokens(part))
+        self.letters[book] = [chr(97 + key[2]) if key[2] >= 0 else '' for key in sorted(d)]
+        return [(key[:2], toks) for key, toks in sorted(d.items())]
 
     def english(self, codes, book):
         """Union of verse keys across editions; tokens concatenated."""
@@ -392,6 +419,128 @@ def same_number_prior(S, tgt, piv, weight=0.12, margin=0.05):
     return out
 
 
+def shared_extra(b_toks, k_toks, own_toks):
+    """How much of pivot verse k is in target verse b beyond what b's own pivot verse already explains (0-1)."""
+    extra = set(k_toks) - set(own_toks)
+    return len(extra & set(b_toks)) / len(extra) if extra else 0.0
+
+
+# Lettered passages that tell a story over again in other words. Their verses resemble Hebrew ones that the Greek
+# lacks in place, but aren't those verses: 1 Kings 12:24a-z is another account of Jeroboam (compare Hebrew 14:1-20).
+RETOLD = {('1 kings', (12, 24))}
+
+
+def in_sequence(path, b):
+    """How many of the verses beside b (0-2) are matched right beside b's own match."""
+    k = path[b]
+    return ((b > 0 and path[b - 1] is not None and 0 <= k - path[b - 1] <= 2) +
+            (b + 1 < len(path) and path[b + 1] is not None and 0 <= path[b + 1] - k <= 2))
+
+
+def place_strays(book, path, S, tgt, piv, title):
+    """The Viterbi pass can't afford two jumps for one or two verses that moved: Jeremiah 23:7-8 stands after 23:40
+    in the Greek, Proverbs 20:20-22 after 20:9. Take the pivot verses and target verses left over and pair any two
+    that are each other's clear best match among them, wherever they stand. How much evidence that takes depends:
+      beside  next to a pair already placed, in the same order              0.22
+      alone   anywhere                                                      0.45
+      taking  where either one has a weak match (< 0.15) in sequence that must give way   0.55, and 6 words each"""
+    path = list(path)
+    B, K = S.shape
+    tw, pw = [len(set(t)) for _, t in tgt], [len(set(t)) for _, t in piv]
+    barred = {b for b in range(B) if (book, tgt[b][0]) in RETOLD} | set(title)     # RETOLD rows are also blank in S
+    moved = {}
+    while True:
+        owner = collections.defaultdict(list)
+        for b, k in enumerate(path):
+            if k is not None:
+                owner[k].append(b)
+        # 0: not available, 1: only to strong evidence, 2: free
+        fb, fk = np.zeros(B), np.zeros(K)
+        for b in range(B):
+            if b not in barred and tw[b] >= 3 and b not in moved:
+                if path[b] is None:
+                    fb[b] = 2
+                elif S[b, path[b]] < 0.15:
+                    fb[b] = 1 if in_sequence(path, b) else 2
+        for k in range(K):
+            if pw[k] >= 3 and not any(b in moved for b in owner[k]):
+                if not owner[k]:
+                    fk[k] = 2
+                elif max(S[b, k] for b in owner[k]) < 0.15:
+                    fk[k] = 1 if any(in_sequence(path, b) for b in owner[k]) else 2
+        F = np.where((fb[:, None] > 0) & (fk[None, :] > 0), S, 0.0)
+        best = None
+        for b in np.nonzero(F.max(axis=1) >= 0.22)[0]:
+            k = int(np.argmax(F[b]))
+            v = F[b, k]
+            if path[b] == k or int(np.argmax(F[:, k])) != b:
+                continue
+            row, col = F[b].copy(), F[:, k].copy()
+            row[k] = col[b] = 0
+            # clearly closer to some other verse, even a taken one: it's a copy of that, not a stray
+            if max(S[b].max(), S[:, k].max()) > v + 0.1:
+                continue
+            if v - max(row.max(), col.max()) < 0.06 or (path[b] is not None and v < S[b, path[b]] + 0.12):
+                continue
+            near = (b > 0 and path[b - 1] is not None and k - path[b - 1] in (1, 2)) or \
+                   (b + 1 < B and path[b + 1] is not None and path[b + 1] - k in (1, 2))
+            taking = min(fb[b], fk[k]) < 2
+            need = 0.55 if taking else 0.22 if near else 0.45
+            common = len(set(tgt[b][1]) & set(piv[k][1]))
+            if v >= need and (near or common >= 4 or common == 3 and v >= 0.6) and (not taking or min(tw[b], pw[k]) >= 6) and (best is None or v > best[0]):
+                best = (v, int(b), k)
+        if best is None:
+            # nothing left that stands on its own: look for two or more leftovers in a row on both sides
+            # (Swete's Proverbs 20:10-12 = 20:20-22), which vouch for each other
+            runs = []
+            for b in range(B - 1):
+                for k in range(K - 1):
+                    n = 0
+                    while b + n < B and k + n < K and fb[b + n] == 2 and fk[k + n] == 2 and \
+                            path[b + n] is None and not owner[k + n] and S[b + n, k + n] >= 0.12:
+                        n += 1
+                    if n >= 2 and S[range(b, b + n), range(k, k + n)].sum() >= max(0.5, 0.2 * n):
+                        runs.append((float(S[range(b, b + n), range(k, k + n)].sum()), n, b, k))
+            if not runs:
+                break
+            v, n, b, k = max(runs)
+            for i in range(n):
+                path[b + i] = k + i
+                moved[b + i] = float(S[b + i, k + i])
+            continue
+        v, b, k = best
+        for x in owner[k]:
+            path[x] = None
+        path[b] = k
+        moved[b] = v
+
+    # A pivot verse whose second half moved: Jeremiah 10:5b stands at 10:9a. The leftover piece must be mostly made
+    # of that verse's words, and of words its first half doesn't have (or it's only a repeat, like 1 Kings 2:35a-k).
+    owner = collections.defaultdict(list)
+    for b, k in enumerate(path):
+        if k is not None:
+            owner[k].append(b)
+    for b in range(B):
+        if path[b] is None and b not in barred and tw[b] >= 4:
+            k = int(np.argmax(S[b]))
+            have = set().union(*(tgt[x][1] for x in owner[k])) if owner[k] else set()
+            mine = set(tgt[b][1])
+            if owner[k] and S[b, k] >= 0.35 and len(mine & (set(piv[k][1]) - have)) >= max(3, 0.35 * len(mine)):
+                path[b] = k
+                moved[b] = float(S[b, k])
+    if os.environ.get('ALIGN_DEBUG'):
+        for b, v in sorted(moved.items()):
+            print(f'    stray {book} {ref(tgt[b][0])} -> {ref(piv[path[b]][0])}  {v:.2f}  {" ".join(sorted(set(tgt[b][1]) & set(piv[path[b]][1])))}')
+    return path, set(moved)
+
+
+def blank_retold(book, S, tgt):
+    for b in range(1, len(tgt)):
+        if (book, tgt[b][0]) in RETOLD and tgt[b][0] == tgt[b - 1][0]:
+            S[b] = 0
+    return S
+
+
 def title_bonus(pivot_book, tgt):
     """LXX editions number most Psalm titles as verses 1-2 of their own;
     the pivot (WEB) has no titles. Make leaving those slots unmatched a
@@ -408,19 +557,26 @@ def ref(cv):
     return f'{cv[0]}:{cv[1]}'
 
 
-def span(cvs):
-    """'c:v' for one verse, 'c:v1-v2' for a same-chapter run, else
-    'c1:v1-c2:v2' (River reads that last form as approximate)."""
-    cvs = sorted(cvs)
-    if len(cvs) == 1:
-        return ref(cvs[0])
-    a, z = cvs[0], cvs[-1]
-    return f'{a[0]}:{a[1]}-{z[1]}' if a[0] == z[0] else f'{ref(a)}-{ref(z)}'
+def ref_list(cvs, pos, first=None):
+    """'c:v' for one verse, 'c:v1-v2' for neighbours in one chapter, and '+' between separate places:
+    '24:22+30:1-14'. pos numbers the text's verses in order. The place holding `first` leads the list; readers
+    that want a single address use that one."""
+    runs = []
+    for cv in sorted(set(cvs)):
+        if runs and runs[-1][-1][0] == cv[0] and pos[cv] == pos[runs[-1][-1]] + 1:
+            runs[-1].append(cv)
+        else:
+            runs.append([cv])
+    runs.sort(key=lambda run: first not in run)
+    return '+'.join(ref(run[0]) + (f'-{run[-1][1]}' if len(run) > 1 else '') for run in runs)
 
 
-def path_edges(book, tgt_keys, piv_keys, path, S, tradition, psalms=False):
+def path_edges(book, tgt, piv, path, S, tradition, psalms=False, letters=None):
     """Turns a Viterbi path into (rows, scored) where rows are 6-column
     edges and scored are (sim, description) for review."""
+    tgt_keys, piv_keys = [k for k, _ in tgt], [k for k, _ in piv]     # lettered verses repeat a target key
+    tpos = {k: i for i, k in enumerate(dict.fromkeys(tgt_keys))}
+    ppos = {k: i for i, k in enumerate(piv_keys)}
     K = len(piv_keys)
     path = list(path)
     targets = collections.defaultdict(list)          # pivot index -> [target index]
@@ -446,11 +602,17 @@ def path_edges(book, tgt_keys, piv_keys, path, S, tradition, psalms=False):
         if len(groups) == 1:
             continue
         def fit(g):
-            # does the group sit in sequence with its neighbours' matches?
+            # does the group sit in sequence with its neighbours' matches, and in how long a run? (1 Kings 2:35a-b
+            # repeats 4:29-30, which also stand in their own place.)
             before = path[g[0] - 1] if g[0] > 0 else None
             after = path[g[-1] + 1] if g[-1] + 1 < len(path) else None
             ctx = (before is not None and 0 <= k - before <= 3) + (after is not None and 0 <= after - k <= 3)
-            return (ctx, max(S[b, k] for b in g))
+            run = 0
+            for step, at in ((-1, g[0]), (1, g[-1])):
+                while 0 <= at + step < len(path) and run < 12 and path[at] is not None and \
+                        path[at + step] is not None and 0 <= step * (path[at + step] - path[at]) <= 3:
+                    at, run = at + step, run + 1
+            return (run >= 6, ctx, max(S[b, k] for b in g))
         keep = max(groups, key=fit)
         for g in groups:
             if g is not keep:
@@ -458,11 +620,25 @@ def path_edges(book, tgt_keys, piv_keys, path, S, tradition, psalms=False):
                     path[b] = None
         targets[k] = keep
 
+    # An addition of its own (Proverbs 10:4a) that the path put on its neighbour's verse as a "split".
+    lettered = [b > 0 and tgt_keys[b] == tgt_keys[b - 1] for b in range(len(tgt_keys))]
+    for k, bs in targets.items():
+        for b in bs:
+            if len(bs) > 1 and S[b, k] < 0.35 * max(S[x, k] for x in bs) and (lettered[b] or tgt_keys[bs[-1]] == tgt_keys[b]):
+                path[b] = None
+
+    path, strays = place_strays(book, path, S, tgt, piv,
+                                {b for b, (c, v) in enumerate(tgt_keys) if psalms and v <= 2 and path[b] is None})
+    targets = collections.defaultdict(list)
+    for b, k in enumerate(path):
+        if k is not None:
+            targets[k].append(b)
+
     # Unmatched target verses and unclaimed pivot verses between the same two
     # anchors: pair them in order where they share any real content. (A
     # Psalm title shares nothing with the verse beside it and stays out.)
     claimed = set(targets)
-    matched = [b for b in range(len(path)) if path[b] is not None]
+    matched = [b for b in range(len(path)) if path[b] is not None and b not in strays]
     for b in range(len(path)):
         if path[b] is not None:
             continue
@@ -472,7 +648,7 @@ def path_edges(book, tgt_keys, piv_keys, path, S, tradition, psalms=False):
         hi = path[nxt] if nxt is not None else K
         if hi <= lo + 1:
             continue
-        cands = [k for k in range(lo + 1, hi) if k not in claimed and S[b, k] >= 0.1]
+        cands = [k for k in range(lo + 1, hi) if k not in claimed and S[b, k] >= (0.2 if lettered[b] else 0.1)]
         if cands:
             k = max(cands, key=lambda j: S[b, j])
             path[b] = k
@@ -499,6 +675,24 @@ def path_edges(book, tgt_keys, piv_keys, path, S, tradition, psalms=False):
                     changed = True
                     break
 
+    # One verse left over on each side of the same spot, between neighbours that match in order: the same verse in
+    # words too free to recognize (Job 36:17), unless it is a lettered addition.
+    for k in range(1, K - 1):
+        if targets.get(k) or not targets.get(k - 1) or not targets.get(k + 1):
+            continue
+        lo, hi = max(targets[k - 1]), min(targets[k + 1])
+        if hi == lo + 2 and path[lo + 1] is None and not lettered[lo + 1]:
+            path[lo + 1] = k
+            targets[k] = [lo + 1]
+        elif hi == lo + 1:
+            for nb, end in ((k + 1, 0), (k - 1, -1)):
+                b = targets[nb][end]
+                if len(targets[nb]) > 1 and tgt_keys[b] == piv_keys[k] and not lettered[b]:
+                    targets[nb].remove(b)
+                    path[b] = k
+                    targets[k] = [b]
+                    break
+
     # A pivot verse no target verse chose: either the target merged it into
     # a neighbour (that neighbour also covers it) or the target lacks it.
     merged_into = {}
@@ -509,7 +703,8 @@ def path_edges(book, tgt_keys, piv_keys, path, S, tradition, psalms=False):
         for kk in (k - 1, k + 1):
             for b in targets.get(kk, []):
                 own = S[b, path[b]]
-                if S[b, k] >= max(0.12, 0.35 * own):
+                if S[b, k] >= max(0.12, 0.35 * own) and (
+                        S[b, k] >= 0.3 or shared_extra(tgt[b][1], piv[k][1], piv[path[b]][1]) >= 0.2):
                     cands.append((S[b, k], b))
         if cands:
             merged_into[k] = max(cands)[1]
@@ -554,21 +749,31 @@ def path_edges(book, tgt_keys, piv_keys, path, S, tradition, psalms=False):
             continue
         keys = [tgt_keys[b] for b in bs]
         sim = float(max(S[b, k] for b in bs))
-        if keys == [pk]:
+        lead = tgt_keys[max(bs, key=lambda b: S[b, k])]
+        plain = [tgt_keys[b] for b in bs if not (letters and letters[b])]
+        to = ref_list(plain, tpos, lead) if plain else ''
+        # a lettered verse is named with its letter ("24:22k"), unless the whole verse is already named
+        marked = [ref(tgt_keys[b]) + letters[b] for b in bs if letters and letters[b] and tgt_keys[b] not in plain]
+        to = '+'.join(sorted(filter(None, to.split('+') + marked), key=lambda x: not re.match(ref(lead) + r'(?!\d)', x)))
+        if to == ref(pk):
             continue
-        rows.append((book, PIVOT, pk[0], pk[1], tradition, span(keys)))
-        scored.append((sim, f'{book} {PIVOT} {ref(pk)} -> {tradition} {span(keys)}'))
+        rows.append((book, PIVOT, pk[0], pk[1], tradition, to))
+        scored.append((sim, f'{book} {PIVOT} {ref(pk)} -> {tradition} {to}'))
 
     # TRAD -> MT: pluses, titles, and target verses holding several pivot verses
+    units = collections.defaultdict(list)
     for b, tk in enumerate(tgt_keys):
-        ks = sorted(set(pivots_of.get(b, [])))
+        units[tk].append(b)
+    for tk, bs in units.items():
+        ks = {k: max(S[b, k] for b in bs if k in pivots_of.get(b, ())) for b in bs for k in pivots_of.get(b, ())}
         if not ks:
             rows.append((book, tradition, tk[0], tk[1], PIVOT, '--'))
             scored.append((0.0, f'{book} {tradition} {ref(tk)} -> --'))
-        elif len(ks) > 1 or b in title:
+        elif len(ks) > 1 or title & set(bs):
             keys = [piv_keys[k] for k in ks]
-            if b in title or keys != [tk]:
-                rows.append((book, tradition, tk[0], tk[1], PIVOT, span(keys)))
+            to = ref_list(keys, ppos, tk if tk in keys else piv_keys[max(ks, key=ks.get)])
+            if title & set(bs) or to != ref(tk):
+                rows.append((book, tradition, tk[0], tk[1], PIVOT, to))
     return rows, scored
 
 # -------------------------------------------------------------------- main
@@ -616,7 +821,7 @@ def main():
     def load_target(book):
         if args.greek:
             return corpus.greek(tcodes[0], book)
-        return corpus.english(tcodes, book)
+        return corpus.units(tcodes, book)
 
     def load_pivot(pb):
         codes = pcodes
@@ -658,7 +863,7 @@ def main():
     pairs = []
     t0 = time.time()
     for (book, pb), (piv, tgt) in texts.items():
-        S = sim_matrix([t for _, t in tgt], [t for _, t in piv], dictionary)
+        S = blank_retold(pb.lower(), sim_matrix([t for _, t in tgt], [t for _, t in piv], dictionary), tgt)
         for b, k in enumerate(viterbi(same_number_prior(S, tgt, piv), null_bonus=title_bonus(pb, tgt))):
             if k is not None and S[b, k] >= 0.25:
                 pairs.append((tgt[b][1], piv[k][1]))
@@ -675,7 +880,7 @@ def main():
     skipped = [b for b in books if not any(key[0] == b for key in texts)]
     for (book, pb), (piv, tgt) in texts.items():
         t0 = time.time()
-        S = sim_matrix([t for _, t in tgt], [t for _, t in piv], dictionary)
+        S = blank_retold(pb.lower(), sim_matrix([t for _, t in tgt], [t for _, t in piv], dictionary), tgt)
         path = reorder_locally(viterbi(same_number_prior(S, tgt, piv), null_bonus=title_bonus(pb, tgt)), S)
         key = pb.lower()
         if os.environ.get('ALIGN_DEBUG', '').startswith(book + ':'):     # e.g. ALIGN_DEBUG=Psalms:5
@@ -686,8 +891,11 @@ def main():
                     best = sorted(pks, key=lambda j: -S[b, j])[:3]
                     print('   ', ref(k), '->', path[b] is not None and ref(piv[path[b]][0]),
                           ' best:', ', '.join(f'{ref(piv[j][0])}={S[b, j]:.2f}' for j in best))
-        rows, scored = path_edges(key, [k for k, _ in tgt], [k for k, _ in piv], path, S,
-                                  args.tradition, psalms=(pb == 'Psalms'))
+        # from here on verses are compared by their words, so a Greek target needs them in the pivot's English
+        tgt = [(k, [p for s in toks for p, w in dictionary(s) if w >= 0.6]) for k, toks in tgt]
+        rows, scored = path_edges(key, tgt, piv, path, S,
+                                  args.tradition, psalms=(pb == 'Psalms'),
+                                  letters=None if args.greek else corpus.letters.get(book))
         all_rows.extend(rows)
         all_scored.extend(scored)
         fwd = sum(1 for r in rows if r[1] == PIVOT)
