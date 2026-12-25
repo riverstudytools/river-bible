@@ -140,7 +140,8 @@ def build_rows(rows, links, dots, greek, translit):
     for i, r in enumerate(rows):
         link = links[i]
         if link and prev == link and joinable(out[-1], r):
-            out[-1]['gloss'] += ' ' + r['gloss']
+            # "[the] [strain]" -> "[the strain]", one supplied phrase as in the Berean texts
+            out[-1]['gloss'] = f"{out[-1]['gloss']} {r['gloss']}".replace('] [', ' ')
             for c in ('pnc', 'end_q', 'end_text', 'footnote'):
                 out[-1][c] = r[c]
         else:

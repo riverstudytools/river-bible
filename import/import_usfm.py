@@ -27,7 +27,22 @@ XREF_AS_FOOTNOTE = True
 NOTE_MARK_RE = re.compile(r'^__NOTE_(\d+)__$')
 
 # Isolates leading/trailing punctuation (including brackets) while preserving internal apostrophes, hyphens, and quotes
-WORD_PUNCT_RE = re.compile(r"^([^\w\[\]'\u2019]*)([\w'\u2019\-]+)([^\w\[\]'\u2019]*)$", re.UNICODE)
+# A word with the punctuation around it; a supplied word keeps its brackets ("[It]" in “[It] or [strain],).
+WORD_PUNCT_RE = re.compile(r"^([^\w\[\]'\u2019]*)(\[[\w'\u2019\-]+\]|[\w'\u2019\-]+)([^\w\[\]'\u2019]*)$", re.UNICODE)
+SUPPLIED_CORE_RE = re.compile(r"^([^\w'\u2019]*)(.*?)([^\w'\u2019]*)$", re.UNICODE)
+
+
+def bracket_supplied(m):
+    """Bracket each word of an \\add span by itself: "the strain," -> "[the] [strain],". Every word is its own
+    row in the database, and the app underlines only a bracket pair that opens and closes in one row."""
+    out = []
+    for token in m.group(1).split():
+        if token.startswith(('__NOTE_', '__LINE_')):
+            out.append(f' {token} ')       # must stand alone, even right after a dash
+            continue
+        pre, core, post = SUPPLIED_CORE_RE.match(token).groups()
+        out.append(f"{pre}[{core}]{post}" if core else token)
+    return ' '.join(out)
 
 
 # Superscript Unicode forms for inline subverse markers (46b, 46c, ...) — no
@@ -121,7 +136,8 @@ def parse_usfm_word_tokens(raw_text):
     processed_text = re.sub(r'\x02(\s+)', lambda m: m.group(1) + '\x02', processed_text)
     processed_text = re.sub(r'(\s+)\x03', lambda m: '\x03' + m.group(1), processed_text)
 
-    # 3. Restore the markers as explicit brackets without surrounded whitespace
+    # 3. Turn the markers into brackets, one pair around each word
+    processed_text = re.sub(r'\x02([^\x02\x03]*)\x03', bracket_supplied, processed_text)
     processed_text = processed_text.replace('\x02', '[').replace('\x03', ']')
 
     final_words = []
@@ -160,6 +176,9 @@ def parse_usfm_word_tokens(raw_text):
             prefix_punct = m_placeholder.group(1)
             idx = int(m_placeholder.group(2))
             suffix_punct = m_placeholder.group(3)
+            supplied = prefix_punct.endswith('[') and suffix_punct.startswith(']')
+            if supplied:                   # the brackets belong with the word, not its punctuation
+                prefix_punct, suffix_punct = prefix_punct[:-1], suffix_punct[1:]
 
             w_obj = parsed_words[idx]
             raw = w_obj['raw_token']
@@ -172,6 +191,8 @@ def parse_usfm_word_tokens(raw_text):
             else:
                 beg_q, gloss, pnc = '', raw, ''
 
+            if supplied:
+                gloss = f'[{gloss}]'
             beg_q = (prefix_punct + beg_q).strip()
             pnc = (pnc + suffix_punct).strip()
         else:
