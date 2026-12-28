@@ -1428,36 +1428,20 @@ html.dark .chapter-nav-btn:disabled{ opacity:.22; }
   border-color:var(--accent);
 }
 
-/* ---------- dictionary: entries for related words ---------- */
-.lex-family-heading{
-  margin:18px 0 6px;
-  font-size:calc(11.5px + var(--mobile-font-bump, 0px));
-  font-weight:700;
-  letter-spacing:.04em;
-  text-transform:uppercase;
-  color:var(--dim-fg);
-}
-.lex-family-entry{
-  border:1px solid var(--card-border);
-  border-radius:10px;
+/* ---------- dictionary: back to the word a related word was opened from ---------- */
+.lex-back-btn{
+  appearance:none;
   margin:0 0 8px;
+  padding:4px 10px 4px 8px;
+  border:1px solid var(--card-border);
+  border-radius:999px;
   background:var(--subtle-bg);
-}
-.lex-family-entry > summary{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:baseline;
-  gap:2px 10px;
-  padding:9px 12px;
+  color:var(--fg);
+  font:inherit;
+  font-size:calc(13px + var(--mobile-font-bump, 0px));
   cursor:pointer;
-  list-style-position:inside;
 }
-.lex-family-entry > summary:hover{ background:var(--subtle-bg-hover); border-radius:10px; }
-.lex-family-name{ font-family:"Source Serif 4","Georgia","Noto Serif",serif; font-size:calc(16px + var(--mobile-font-bump, 0px)); font-weight:600; }
-.lex-family-meta{ font-size:calc(12px + var(--mobile-font-bump, 0px)); color:var(--dim-fg); }
-.lex-family-gloss{ flex-basis:100%; font-size:calc(13px + var(--mobile-font-bump, 0px)); color:var(--dim-fg); }
-.lex-family-body{ padding:0 10px 10px; }
-.lex-family-body .lex-source-card:first-child{ margin-top:0; }
+.lex-back-btn:hover{ background:var(--subtle-bg-hover); }
 
 /* ---------- compare: translation-choosing modal ---------- */
 .compare-modal-overlay{
@@ -1652,6 +1636,11 @@ html.dark .chapter-nav-btn:disabled{ opacity:.22; }
 }
 .occ-family-chip.pending{ opacity:.6; }
 .occ-family-chip.self{ font-weight:600; }
+/* In the Dictionary pane the words are links, not checkboxes. */
+span.occ-family-pos, span.occ-family-pos:hover{ cursor:default; color:var(--dim-fg); text-decoration:none; }
+.occ-family-chip.link{ padding-left:9px; }
+.occ-family-chip.link .occ-family-chip-gloss{ padding-left:0; }
+.occ-family-chip.link.self{ cursor:default; }
 .occ-family-more{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
 .occ-family-more-btn{
   appearance:none;
@@ -5012,7 +5001,7 @@ var SIDEBAR_STATE_FIELDS = [
   'occurrencesLoading', 'occurrencesData', 'occCandidates', 'occurrencesSubTab', 'occurrencesGlossFilter',
   'occFamilyOn', 'occFamilyTiers', 'occFamilyData', 'occFamilyChk', 'occFamilyInflight', 'occGlossExpanded',
   'occFamilyLoading', 'occFamilyError', 'occurrencesViewList', 'occInfoOpen',
-  'lexFamilyBase', 'lexFamilyEntries', 'lexFamilyOpen', 'lexFamilyLoading', 'lexFamilyError', 'lexFamilyChecked',
+  'lexTrail', 'lexFamilyBase', 'lexFamilyLoading', 'lexFamilyError', 'lexFamilyChecked',
   'highlightAnchor', 'highlightLiteral',
   'xrefsLoading', 'xrefsData', 'xrefsQueryKey',
   'moduleStates', 'moduleSearch'
@@ -5027,7 +5016,7 @@ function freshSidebarState(){
     occurrencesLoading: false, occurrencesData: null, occCandidates: null, occurrencesSubTab: 'occurrences', occurrencesGlossFilter: [],
     occFamilyOn: false, occFamilyTiers: { 2: false, 3: false, 4: false }, occFamilyData: {}, occFamilyChk: {}, occFamilyInflight: {},
     occGlossExpanded: false, occFamilyLoading: false, occFamilyError: false, occurrencesViewList: null, occInfoOpen: false,
-    lexFamilyBase: null, lexFamilyEntries: {}, lexFamilyOpen: {}, lexFamilyLoading: false, lexFamilyError: false, lexFamilyChecked: false,
+    lexTrail: [], lexFamilyBase: null, lexFamilyLoading: false, lexFamilyError: false, lexFamilyChecked: false,
     highlightAnchor: null, highlightLiteral: null,
     xrefsLoading: false, xrefsData: null, xrefsQueryKey: null,
     moduleStates: {}, moduleSearch: null,
@@ -5069,7 +5058,7 @@ function cloneSidebarState(s){
   ['searchResults', 'lexEntries', 'occurrencesGlossFilter', 'occCandidates', 'lexCandidates'].forEach(function(k){
     if (Array.isArray(s[k])) c[k] = s[k].slice();
   });
-  ['occFamilyTiers', 'occFamilyData', 'occFamilyChk', 'occFamilyInflight', 'lexFamilyEntries', 'lexFamilyOpen'].forEach(function(k){
+  ['occFamilyTiers', 'occFamilyData', 'occFamilyChk', 'occFamilyInflight'].forEach(function(k){
     c[k] = Object.assign({}, s[k]);
   });
   if (s.xrefsData) c.xrefsData = Object.assign({}, s.xrefsData);
@@ -7199,12 +7188,6 @@ document.addEventListener('click', function(e){
 
 [0, 1].forEach(function(paneIndex){
   var sidebarBodyEl = document.getElementById('sidebarBody' + paneIndex);
-  // Remember which related-word dictionary entries are expanded across re-renders. 'toggle' doesn't
-  // bubble, hence the capture phase.
-  sidebarBodyEl.addEventListener('toggle', function(e){
-    var d = e.target;
-    if (d && d.classList && d.classList.contains('lex-family-entry')) panes[paneIndex].lexFamilyOpen[d.getAttribute('data-strong')] = d.open;
-  }, true);
   sidebarBodyEl.addEventListener('click', function(e){
     // Module search: a result opens its document; the "N results in …" line on All shows that module's filter.
     var moduleCard = e.target.closest('.module-result-card');
@@ -7262,9 +7245,7 @@ document.addEventListener('click', function(e){
     if (copyrightLink){
       e.preventDefault();
       var lexIdx = parseInt(copyrightLink.getAttribute('data-lex-idx'), 10);
-      var memberKey = copyrightLink.getAttribute('data-lex-strong');
-      var entryList = memberKey ? ((panes[paneIndex].lexFamilyEntries[memberKey] || {}).entries || []) : panes[paneIndex].lexEntries;
-      var entry = entryList[lexIdx];
+      var entry = panes[paneIndex].lexEntries[lexIdx];
       if (entry && entry.copyright){
         openLicenseOverlay(entry.name || entry.code || 'Source', entry.copyright, true);
       }
@@ -7280,6 +7261,11 @@ document.addEventListener('click', function(e){
     if (occTabBtn){
       panes[paneIndex].occurrencesSubTab = occTabBtn.getAttribute('data-tab');
       renderOccurrencesSidebar(paneIndex);
+      return;
+    }
+    if (e.target.closest('.lex-back-btn')){
+      var trail = panes[paneIndex].lexTrail, from = trail[trail.length - 1];
+      if (from) openRelatedWord(paneIndex, from.strong, from.lemma, trail.slice(0, -1));
       return;
     }
     var familyEl = e.target.closest('[data-family]');
@@ -7432,11 +7418,10 @@ function renderLexiconCandidates(paneIndex, query, candidates){
   pane.sidebarBodyEl.innerHTML = html;
 }
 
-function lexSourceCardsHtml(entries, memberStrong){
+function lexSourceCardsHtml(entries){
   return entries.map(function(entry, idx){
     var copyrightHtml = entry.copyright
-      ? '<div class="lex-source-copyright"><a href="#" class="lex-copyright-link" data-lex-idx="' + idx + '"' +
-        (memberStrong ? ' data-lex-strong="' + escapeHtml(memberStrong) + '"' : '') + '>View copyright and attribution</a></div>'
+      ? '<div class="lex-source-copyright"><a href="#" class="lex-copyright-link" data-lex-idx="' + idx + '">View copyright and attribution</a></div>'
       : '';
     return '<div class="lex-source-card">' +
       '<div class="lex-source-name">' + escapeHtml(entry.name || entry.code || 'Source') + '</div>' +
@@ -7450,6 +7435,8 @@ function renderLexiconSidebar(strong, lemma, entries, paneIndex){
   var pane = panes[paneIndex];
   var base = lexFamilyBaseFor(pane, strong);
   var html = '<div class="lex-lemma-header">';
+  var from = pane.lexTrail[pane.lexTrail.length - 1];
+  if (from) html += '<button type="button" class="lex-back-btn">\u2039 Back to ' + escapeHtml(from.lemma || from.strong) + '</button>';
   html += '<div class="lex-lemma-greek">' + escapeHtml((lemma && lemma.lexeme) || strong) + '</div>';
   if (lemma && lemma.translit) html += '<div class="lex-lemma-translit">' + escapeHtml(lemma.translit) + '</div>';
   if (lemma && lemma.pronunciation) html += '<div class="lex-lemma-pron">' + escapeHtml(lemma.pronunciation) + '</div>';
@@ -7461,14 +7448,13 @@ function renderLexiconSidebar(strong, lemma, entries, paneIndex){
   // until it has been fetched (only when the switch is on, or when the Occurrences tab already has it).
   html += renderOccFamilyPanel(pane,
     base || { strong: strong, lemma: (lemma && lemma.lexeme) || strong, totalOccurrences: 0, family: null },
-    { lexicon: true, checked: !!base || pane.lexFamilyChecked, loading: pane.lexFamilyLoading, loaded: pane.lexFamilyEntries });
+    { lexicon: true, checked: !!base || pane.lexFamilyChecked, loading: pane.lexFamilyLoading });
 
   if (!entries || !entries.length){
     html += '<div class="sidebar-empty">No dictionary entries are linked to this word yet.</div>';
   } else {
-    html += lexSourceCardsHtml(entries, null);
+    html += lexSourceCardsHtml(entries);
   }
-  html += renderLexFamilyMembers(pane, base);
 
   pane.lexEntries = entries || [];
   pane.sidebarBodyEl.innerHTML = html;
@@ -7488,90 +7474,46 @@ function lexFamilyBaseFor(pane, strong){
   return null;
 }
 
-function renderLexFamilyMembers(pane, base){
-  if (!pane.occFamilyOn || !base || !base.family) return '';
-  var members = familyActiveMembers(pane, base).filter(function(m){ return famChecked(pane, m.strong, base.strong); });
-  if (!members.length) return '';
-  var html = '<div class="lex-family-heading">Related words</div>';
-  members.forEach(function(m){
-    var d = pane.lexFamilyEntries[m.strong];
-    var lem = d && d.lemma;
-    var name = (lem && lem.lexeme) || m.lexeme || m.strong;
-    var meta = [m.strong, lem && lem.translit].filter(Boolean).join(' \u2022 ');
-    var body;
-    if (!d) body = '<div class="sidebar-loading">Loading\u2026</div>';
-    else if (d.error) body = '<div class="sidebar-empty">Couldn\u2019t load this entry.</div>';
-    else if (!d.entries || !d.entries.length) body = '<div class="sidebar-empty">No dictionary entries are linked to this word yet.</div>';
-    else body = lexSourceCardsHtml(d.entries, m.strong);
-    html += '<details class="lex-family-entry" data-strong="' + escapeHtml(m.strong) + '"' + (pane.lexFamilyOpen[m.strong] ? ' open' : '') + '>' +
-      '<summary><span class="lex-family-name">' + escapeHtml(name) + '</span>' +
-      '<span class="lex-family-meta">' + escapeHtml(meta) + '</span>' +
-      (lem && lem.shortGloss ? '<span class="lex-family-gloss">' + escapeHtml(lem.shortGloss) + '</span>' : '') +
-      '</summary><div class="lex-family-body">' + body + '</div></details>';
-  });
-  return html;
+// Opens a related word's own dictionary entry in place of the one showing. Related words stay switched
+// on, unlike for a word looked up afresh, so one can be followed to the next; trail is what the back
+// button then returns through.
+function openRelatedWord(paneIndex, strong, lemma, trail){
+  var pane = panes[paneIndex];
+  pane.highlightAnchor = null; pane.highlightLiteral = null;
+  openLexiconSidebar(strong, lemma || null, paneIndex); // starts the new word's state before it waits for anything
+  pane.occFamilyOn = true;
+  pane.lexTrail = trail;
+  pane.sidebarBodyEl.scrollTop = 0;
 }
 
-// Fetches whatever the Dictionary pane needs for related words: the family itself (only when neither
-// pane has it yet), then each included related word's dictionary entry. Idempotent — does nothing when
-// everything needed is already here, so it's safe to call after any state change.
+// Fetches the word's family for the Dictionary pane when neither pane has it yet. Does nothing when
+// it's already here, so it's safe to call after any state change.
 async function ensureLexFamilyLoaded(paneIndex){
   var pane = panes[paneIndex];
   var strong = pane.lexiconStrong;
   if (pane.sidebarMode !== 'lexicon' || !strong || !pane.occFamilyOn || pane.lexFamilyLoading) return;
+  if (lexFamilyBaseFor(pane, strong) || pane.lexFamilyChecked) return;
   var tok = pane.lexFamilyToken;
-  var base = lexFamilyBaseFor(pane, strong);
-  var needBase = !base && !pane.lexFamilyChecked;
-  function missingMembers(b){
-    return b ? familyActiveMembers(pane, b).filter(function(m){ return famChecked(pane, m.strong, b.strong) && !pane.lexFamilyEntries[m.strong]; }) : [];
-  }
-  var members = missingMembers(base);
-  if (!needBase && !members.length) return;
-
   pane.lexFamilyLoading = true;
   pane.lexFamilyError = false;
   renderLexiconSidebar(strong, pane.lexiconLemma, pane.lexEntries, paneIndex);
-
-  if (needBase){
-    try {
-      var res = await getWordOccurrencesByQuery(strong, currentTabTranslationId(paneIndex));
-      if (tok !== pane.lexFamilyToken) return; // another word was opened meanwhile
-      var d = (res && res.mode === 'entry') ? res.data : null;
-      pane.lexFamilyBase = {
-        strong: String(strong).toUpperCase(),
-        lemma: (pane.lexiconLemma && pane.lexiconLemma.lexeme) || pane.currentWordLemma || strong,
-        totalOccurrences: d ? d.totalOccurrences : 0,
-        family: d ? (d.family || null) : null
-      };
-      base = lexFamilyBaseFor(pane, strong);
-      members = missingMembers(base);
-    } catch (err){
-      if (tok !== pane.lexFamilyToken) return;
-      pane.lexFamilyChecked = true;
-      pane.lexFamilyError = true;
-      pane.lexFamilyLoading = false;
-      if (pane.sidebarMode === 'lexicon') renderLexiconSidebar(strong, pane.lexiconLemma, pane.lexEntries, paneIndex);
-      return;
-    }
-    pane.lexFamilyChecked = true;
-  }
-
-  if (members.length){
-    var results = await Promise.all(members.map(function(m){
-      return searchLexicon(m.strong).then(
-        function(r){ return { strong: m.strong, data: (r && r.mode === 'entry') ? { lemma: r.entry.lemma, entries: r.entry.entries } : null }; },
-        function(){ return { strong: m.strong, data: null }; });
-    }));
+  try {
+    var res = await getWordOccurrencesByQuery(strong, currentTabTranslationId(paneIndex));
+    if (tok !== pane.lexFamilyToken) return; // another word was opened meanwhile
+    var d = (res && res.mode === 'entry') ? res.data : null;
+    pane.lexFamilyBase = {
+      strong: String(strong).toUpperCase(),
+      lemma: (pane.lexiconLemma && pane.lexiconLemma.lexeme) || pane.currentWordLemma || strong,
+      totalOccurrences: d ? d.totalOccurrences : 0,
+      family: d ? (d.family || null) : null
+    };
+  } catch (err){
     if (tok !== pane.lexFamilyToken) return;
-    results.forEach(function(r){
-      if (r.data) pane.lexFamilyEntries[r.strong] = r.data;
-      else { pane.lexFamilyEntries[r.strong] = { error: true }; pane.lexFamilyError = true; }
-    });
+    pane.lexFamilyError = true;
   }
+  pane.lexFamilyChecked = true;
   pane.lexFamilyLoading = false;
   if (pane.sidebarMode === 'lexicon' && pane.lexiconStrong === strong) renderLexiconSidebar(strong, pane.lexiconLemma, pane.lexEntries, paneIndex);
-  updateWordHighlights(paneIndex);
-  ensureLexFamilyLoaded(paneIndex); // picks up anything toggled on while this was in flight; no-ops otherwise
 }
 
 /* ---- related words: shared default / reset ---- */
@@ -7595,9 +7537,8 @@ function startFamilyForNewWord(pane){
   pane.occFamilyInflight = {};
   pane.occFamilyData = {};
   pane.occFamilyError = false;
+  pane.lexTrail = [];
   pane.lexFamilyBase = null;
-  pane.lexFamilyEntries = {};
-  pane.lexFamilyOpen = {};
   pane.lexFamilyLoading = false;
   pane.lexFamilyError = false;
   pane.lexFamilyChecked = false;
@@ -7612,7 +7553,7 @@ function setWordHighlightAnchor(paneIndex, w){
   pane.highlightLiteral = w.strong ? null : (w.greek || null);
 }
 
-// Strong's numbers to highlight: the open word, plus — with related words on — every included relative.
+// Strong's numbers to highlight: the open word, plus — in the Occurrences pane, with related words on — every included relative.
 function highlightStrongSet(pane){
   if (!pane.searchSidebarOpen) return null;
   if (pane.sidebarMode !== 'lexicon' && pane.sidebarMode !== 'occurrences') return null;
@@ -7620,8 +7561,8 @@ function highlightStrongSet(pane){
   var main = String(pane.currentWordStrong).toUpperCase();
   var set = {};
   set[main] = true;
-  if (pane.occFamilyOn){
-    var base = pane.sidebarMode === 'occurrences' ? pane.occurrencesData : lexFamilyBaseFor(pane, pane.lexiconStrong);
+  if (pane.occFamilyOn && pane.sidebarMode === 'occurrences'){
+    var base = pane.occurrencesData;
     if (base && base.family && String(base.strong).toUpperCase() === main){
       if (!famChecked(pane, base.strong, base.strong)) delete set[main];
       familyActiveMembers(pane, base).forEach(function(m){
@@ -7945,8 +7886,8 @@ function occFamilyChipTitle(c){
   return m.strong + ' \u00b7 ' + (FAMILY_TIER_LABELS[m.tier] || 'Related') + (srcs.length ? ' \u00b7 ' + srcs.join(', ') : '');
 }
 
-function renderOccFamilyTier(pane, data, tier, loaded){
-  loaded = loaded || pane.occFamilyData;
+// lexicon: for the Dictionary pane, where a word opens its own entry instead of being checked.
+function renderOccFamilyTier(pane, data, tier, lexicon){
   var chips = occFamilyTierChips(pane, data, tier);
   var total = data.family.members.filter(function(m){ return m.tier === tier; }).length;
   var html = '<div class="occ-family-tier-title">' + escapeHtml(FAMILY_TIER_LABELS[tier] || 'Related') + '</div>';
@@ -7955,11 +7896,19 @@ function renderOccFamilyTier(pane, data, tier, loaded){
     var group = chips.filter(function(c){ return c.pos === pos; });
     if (!group.length) return;
     html += '<div class="occ-family-group">' +
+      (lexicon ? '<span class="occ-family-pos">' + escapeHtml(FAMILY_POS_LABELS[pos]) + '</span>' :
       '<button type="button" class="occ-family-pos" data-family="pos" data-tier="' + tier + '" data-pos="' + pos + '" ' +
-      'title="Check or uncheck all ' + escapeHtml(FAMILY_POS_LABELS[pos].toLowerCase()) + '">' + escapeHtml(FAMILY_POS_LABELS[pos]) + '</button>' +
+      'title="Check or uncheck all ' + escapeHtml(FAMILY_POS_LABELS[pos].toLowerCase()) + '">' + escapeHtml(FAMILY_POS_LABELS[pos]) + '</button>') +
       '<div class="occ-family-chip-row">' + group.map(function(c){
+        var gloss = '<span class="occ-family-chip-gloss" data-gloss-for="' + escapeHtml(c.strong) + '">' + escapeHtml(famChipGloss(c)) + '</span>';
+        if (lexicon){
+          return '<button type="button" class="occ-family-chip link' + (c.self ? ' checked self" aria-current="true"' : '"') +
+            ' data-family="word" data-strong="' + escapeHtml(c.strong) + '" data-lexeme="' + escapeHtml(c.lexeme || '') + '" title="' + escapeHtml(occFamilyChipTitle(c)) + '">' +
+            '<span class="occ-family-chip-top"><span>' + escapeHtml(c.lexeme) + '</span><span class="gloss-chip-count">' + c.total + '</span></span>' +
+            gloss + '</button>';
+        }
         var checked = famChecked(pane, c.strong, data.strong);
-        var pending = checked && !c.self && !loaded[c.strong];
+        var pending = checked && !c.self && !pane.occFamilyData[c.strong];
         return '<button type="button" class="occ-family-chip' + (checked ? ' checked' : '') + (pending ? ' pending' : '') + (c.self ? ' self' : '') + '" ' +
           'data-family="chip" data-strong="' + escapeHtml(c.strong) + '" title="' + escapeHtml(occFamilyChipTitle(c)) + '">' +
           '<span class="occ-family-chip-top">' +
@@ -7967,8 +7916,7 @@ function renderOccFamilyTier(pane, data, tier, loaded){
           '<span>' + escapeHtml(c.lexeme) + '</span>' +
           '<span class="gloss-chip-count">' + c.total + '</span>' +
           '</span>' +
-          '<span class="occ-family-chip-gloss" data-gloss-for="' + escapeHtml(c.strong) + '">' + escapeHtml(famChipGloss(c)) + '</span>' +
-          '</button>';
+          gloss + '</button>';
       }).join('') + '</div></div>';
   });
   queueFamGlosses(pane, chips.map(function(c){ return c.strong; }));
@@ -7993,7 +7941,7 @@ function renderOccFamilyPanel(pane, data, opts){
   if (hasFam) sub = n1 ? (n1 + ' word' + (n1 === 1 ? '' : 's') + ' from the same family') : 'Compounds and possible relatives available';
   else if (opts.loading) sub = 'Looking for related words\u2026';
   else if (opts.checked) sub = 'No related words found for this word';
-  else sub = 'Also show dictionary entries for related words';
+  else sub = 'List words from the same family, to open their entries';
   var html = '<div class="occ-family">' +
     '<button type="button" class="occ-family-head' + (on ? ' on' : '') + '" data-family="toggle" role="switch" aria-checked="' + (on ? 'true' : 'false') + '">' +
     '<span class="occ-family-switch"></span>' +
@@ -8001,14 +7949,13 @@ function renderOccFamilyPanel(pane, data, opts){
     '<span class="occ-family-sub">' + escapeHtml(sub) + '</span></span></button>';
   if (!on || !hasFam) return html + '</div>';
 
-  var loaded = opts.loaded || pane.occFamilyData;
   var loadingMembers = opts.lexicon ? pane.lexFamilyLoading : pane.occFamilyLoading;
   var membersError = opts.lexicon ? pane.lexFamilyError : pane.occFamilyError;
   var extraOn = false;
   [1, 2, 3, 4].forEach(function(t){
     if (t !== 1 && !(tierCounts[t] && pane.occFamilyTiers[t])) return;
     if (t !== 1) extraOn = true;
-    html += renderOccFamilyTier(pane, data, t, loaded);
+    html += renderOccFamilyTier(pane, data, t, opts.lexicon);
   });
   var more = '';
   [2, 3, 4].forEach(function(t){
@@ -8071,6 +8018,12 @@ function handleOccFamilyClick(paneIndex, el){
     if (pane.occFamilyOn && !lexMode) ensureOccFamilyLoaded(paneIndex);
   } else {
     if (!data || !data.family) return;
+    if (act === 'word'){
+      var word = el.getAttribute('data-strong');
+      if (String(word).toUpperCase() === String(data.strong).toUpperCase()) return; // already open
+      openRelatedWord(paneIndex, word, el.getAttribute('data-lexeme'), pane.lexTrail.concat([{ strong: pane.lexiconStrong, lemma: pane.currentWordLemma }]));
+      return;
+    }
     if (act === 'tier'){
       var t = parseInt(el.getAttribute('data-tier'), 10);
       pane.occFamilyTiers[t] = !pane.occFamilyTiers[t];
@@ -8078,7 +8031,7 @@ function handleOccFamilyClick(paneIndex, el){
     } else if (act === 'chip'){
       var s = el.getAttribute('data-strong');
       pane.occFamilyChk[s] = !famChecked(pane, s, data.strong);
-      if (!lexMode) ensureOccFamilyLoaded(paneIndex);
+      ensureOccFamilyLoaded(paneIndex);
     } else if (act === 'pos'){
       var tier = parseInt(el.getAttribute('data-tier'), 10);
       var pos = el.getAttribute('data-pos');
@@ -8087,7 +8040,7 @@ function handleOccFamilyClick(paneIndex, el){
         .map(function(c){ return c.strong; });
       var allOn = strongs.every(function(x){ return famChecked(pane, x, data.strong); });
       strongs.forEach(function(x){ pane.occFamilyChk[x] = !allOn; });
-      if (!lexMode) ensureOccFamilyLoaded(paneIndex);
+      ensureOccFamilyLoaded(paneIndex);
     }
   }
   if (lexMode){
@@ -8873,13 +8826,12 @@ function makePane(i){
     occFamilyLoading: false,
     occFamilyError: false,
     occurrencesViewList: null,
-    // Dictionary side of "Show related words" — the same occFamilyOn/Tiers/Chk state as the
-    // Occurrences pane, plus its own fetched data: lexFamilyBase = { strong, lemma, totalOccurrences,
-    // family } for the word being shown (unless occurrencesData already covers it), lexFamilyEntries =
-    // each related word's dictionary entry by Strong's number, lexFamilyOpen = which entries are expanded.
+    // Dictionary side of "Show related words" — the same occFamilyOn/Tiers state as the Occurrences
+    // pane, plus lexFamilyBase = { strong, lemma, totalOccurrences, family } for the word being shown
+    // (unless occurrencesData already covers it), and lexTrail = the words a related word was opened
+    // from, [{ strong, lemma }], last one first to go back to. Replaced, never changed in place.
+    lexTrail: [],
     lexFamilyBase: null,
-    lexFamilyEntries: {},
-    lexFamilyOpen: {},
     lexFamilyLoading: false,
     lexFamilyError: false,
     lexFamilyChecked: false,
