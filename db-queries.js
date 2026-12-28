@@ -815,51 +815,130 @@ function createQueries(db) {
   // The search statement isn't fixed like the others above because an
   // optional book: filter (see extractBookFilters in index.html) needs
   // one "?" placeholder per book in its IN clause, and that count varies
-  // call to call. Rather than reprepare from scratch on every search,
-  // this caches one prepared statement per distinct book-count seen so
-  // far (at most 66 canonical books, plus whatever apocryphal names show
-  // up — a small, self-limiting cache for any real bible.sqlite).
+  // call to call, as does the number of words tested for an exact match.
+  // Rather than reprepare from scratch on every search, this caches one
+  // prepared statement per distinct combination of counts seen so far.
   //
   // verses_fts.text / .orig / .orig_x hold *folded* text (diacritics
   // stripped, or — orig_x — encoded; see build_search_index.py), so they're
   // for matching only. The text shown to the user comes from verse_text,
-  // which keeps the original spelling, hence the hvt join below. bm25
+  // which keeps the original spelling (see mergeSearchHits). bm25
   // weights are per column in declaration order: text, orig, orig_x — the
   // exact-diacritics copy (orig_x) is match-only and doesn't affect rank.
   //
   // bm25() still ranks purely on text relevance; the book filter narrows
   // which rows verses_fts hands to bm25() in the first place; it's not
   // part of the ranking itself.
+  //
+  // The index stems English words, so "love" also finds "loved" — but by the
+  // same rule "lording" becomes "lord" and matches every verse with "LORD" in
+  // it. So a verse is ranked first by how many of the searched words it has
+  // exactly as typed (exact), then by bm25. That has to happen here, before
+  // LIMIT, or the exact matches are cut off among thousands of others. Each
+  // word is tested against the folded text with GLOB.
+  const SEARCH_LIMIT = 1000;
   const searchStmtCache = new Map();
-  function getSearchStmt(bookCount) {
+  const EXACT_WORD_SQL = "((' ' || text || ' ' || orig || ' ') GLOB ?)";
+  function getSearchStmt(bookCount, wordCount, requiredCount) {
     if (!searchReady) return null;
-    let stmt = searchStmtCache.get(bookCount);
+    const cacheKey = bookCount + ',' + wordCount + ',' + requiredCount;
+    let stmt = searchStmtCache.get(cacheKey);
     if (stmt) return stmt;
+    const exactSql = wordCount ? new Array(wordCount).fill(EXACT_WORD_SQL).join(' + ') : '0';
+    const requiredClause = new Array(requiredCount).fill(' AND ' + EXACT_WORD_SQL).join('');
     const bookClause = bookCount > 0
       ? ' AND lower(book_name) IN (' + new Array(bookCount).fill('?').join(',') + ')'
       : '';
     stmt = db.prepare(
       'WITH hits AS MATERIALIZED (' +
-      '  SELECT book_id, book_name, chapter, verse, testament, translation_id, bm25(verses_fts, 1.0, 1.0, 0.0) AS rnk' +
-      '  FROM verses_fts WHERE verses_fts MATCH ?' + bookClause +
-      '), grouped AS (' +
-      '  SELECT book_id, book_name, chapter, verse, testament, MIN(rnk) AS best_rnk' +
-      '  FROM hits GROUP BY book_id, chapter, verse' +
+      '  SELECT book_id, book_name, chapter, verse, testament, translation_id, ' + exactSql + ' AS exact, bm25(verses_fts, 1.0, 1.0, 0.0) AS rnk' +
+      '  FROM verses_fts WHERE verses_fts MATCH ?' + bookClause + requiredClause +
+      // The best translation's row for each verse: most exact words, then best rank.
+      // Translations that number verses differently are kept apart here, since the
+      // same number can be another verse in them; mergeSearchHits sorts that out,
+      // which is why this returns more rows than a search shows.
+      '), best AS (' +
+      '  SELECT hits.*, row_number() OVER (PARTITION BY book_id, chapter, verse' + (hasVersificationCol ? ', t.versification' : '') +
+      '    ORDER BY exact DESC, rnk ASC) AS nth ' +
+      '  FROM hits LEFT JOIN translations t ON t.id = hits.translation_id' +
       ') ' +
-      'SELECT g.book_name AS book, g.chapter AS chapter, g.verse AS verse, g.testament AS testament, ' +
-      '       g.best_rnk AS rank, hvt.text AS hitText, tr.code AS hitTranslationCode, ' +
-      '       vt.text AS activeText ' +
-      'FROM grouped g ' +
-      'JOIN hits h ON h.book_id = g.book_id AND h.chapter = g.chapter AND h.verse = g.verse AND h.rnk = g.best_rnk ' +
-      'LEFT JOIN translations tr ON tr.id = h.translation_id ' +
-      'LEFT JOIN verse_text hvt ON hvt.translation_id = h.translation_id AND hvt.book_id = h.book_id AND hvt.chapter = h.chapter AND hvt.verse = h.verse ' +
-      'LEFT JOIN verse_text vt ON vt.book_id = g.book_id AND vt.chapter = g.chapter AND vt.verse = g.verse AND vt.translation_id = ? ' +
-      'GROUP BY g.book_id, g.chapter, g.verse ' +
-      'ORDER BY g.best_rnk ASC ' +
-      'LIMIT 1000'
+      'SELECT book_id AS bookId, book_name AS book, chapter, verse, testament, translation_id AS hitTranslationId, exact, rnk AS rank ' +
+      'FROM best WHERE nth = 1 ORDER BY exact DESC, rnk ASC LIMIT ' + (SEARCH_LIMIT * 4)
     );
-    searchStmtCache.set(bookCount, stmt);
+    searchStmtCache.set(cacheKey, stmt);
     return stmt;
+  }
+
+  // The text of many verses at once: [[translationId, bookId, chapter, verse], ...]
+  // in, an array of texts (or null) in the same order out. One query, because on
+  // Android each one crosses from the page into the app and back.
+  let versesTextStmt = null;
+  function fetchVerseTexts(refs) {
+    versesTextStmt = versesTextStmt || db.prepare(
+      "SELECT j.key AS i, vt.text AS text FROM json_each(?) j JOIN verse_text vt " +
+      "ON vt.translation_id = json_extract(j.value, '$[0]') AND vt.book_id = json_extract(j.value, '$[1]') " +
+      "AND vt.chapter = json_extract(j.value, '$[2]') AND vt.verse = json_extract(j.value, '$[3]')"
+    );
+    const out = new Array(refs.length).fill(null);
+    versesTextStmt.all(JSON.stringify(refs)).forEach(r => { out[r.i] = r.text; });
+    return out;
+  }
+
+  // Search matches, best first, as verses of the open translation (tid). A match
+  // in a translation with another numbering (the Hebrew Psalm 113 is the Greek
+  // 112) is moved to the open one's own number for that verse, and a verse
+  // matched under both numbers is listed once.
+  function mergeSearchHits(hits, tid) {
+    const out = [], seen = new Set(), bookIds = new Map();
+    // A translation whose only Daniel is the Greek one stores it as another book (see storedBookKey).
+    const ownBookId = (bk, id) => {
+      if (!bookIds.has(bk)) {
+        const stored = storedBookKey(tid, bk);
+        bookIds.set(bk, stored === bk ? id : stmts.bookByName.get(stored).id);
+      }
+      return bookIds.get(bk);
+    };
+    for (const h of hits) {
+      if (out.length === SEARCH_LIMIT + 200) break;      // a few to spare, for the ones dropped below
+      const bk = h.book.toLowerCase();
+      const from = bookVersification(h.hitTranslationId, bk), to = bookVersification(tid, bk);
+      const at = from === to ? h : convertVerse(versificationIndexFor(bk), h.chapter, h.verse, from, to);
+      // null: the open translation has no such verse, so it keeps the number it was found under.
+      const bookId = ownBookId(bk, h.bookId);
+      const key = at ? [bookId, at.chapter, at.verse].join('|') : [from, h.bookId, h.chapter, h.verse].join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ h, at, bookId });
+    }
+    const active = fetchVerseTexts(out.map(({ at, bookId }) => at ? [tid, bookId, at.chapter, at.verse] : [0, 0, 0, 0]));
+    const hit = fetchVerseTexts(out.map(({ h }) => [h.hitTranslationId, h.bookId, h.chapter, h.verse]));
+    const rows = out.map(({ h, at }, i) => {
+      const own = active[i] != null;
+      return {
+        book: h.book, testament: h.testament, rank: h.rank, exact: h.exact,
+        chapter: own ? at.chapter : h.chapter, verse: own ? at.verse : h.verse,
+        activeText: active[i], hitText: hit[i], hitTranslationCode: translationCode(h.hitTranslationId),
+      };
+    });
+    // A verse the open translation lacks keeps another's number, which can be one
+    // already listed. Best first, so what's dropped is never a better match.
+    const listed = new Map();
+    rows.forEach(r => { if (r.activeText != null) listed.set(r.book + '|' + r.chapter + '|' + r.verse, r); });
+    return rows.filter(r => {
+      if (r.activeText != null) return true;
+      const ref = r.book + '|' + r.chapter + '|' + r.verse, other = listed.get(ref);
+      if (other && other.exact >= r.exact) return false;
+      listed.set(ref, r);
+      return true;
+    }).slice(0, SEARCH_LIMIT);
+  }
+  const translationCodes = new Map();
+  function translationCode(id) {
+    if (!translationCodes.has(id)) {
+      const t = db.prepare('SELECT code FROM translations WHERE id = ?').get(id);
+      translationCodes.set(id, t ? t.code : null);
+    }
+    return translationCodes.get(id);
   }
 
   function requireInt(value, label) {
@@ -1079,16 +1158,27 @@ function createQueries(db) {
     // book. Several names are OR'd together (search in Genesis OR Exodus),
     // matching how book: filters are documented in the search box's help
     // tooltip.
-    search(matchQuery, translationId, bookFilters) {
+    //
+    // exactWords is an optional array of the searched words, folded like the
+    // index, that should count as better matches when a verse has them exactly
+    // as typed (see getSearchStmt). One starting with "=" (from a "quoted
+    // phrase") must be there exactly, or the verse isn't a result. Each row's
+    // `exact` says how many of them it has.
+    search(matchQuery, translationId, bookFilters, exactWords) {
       if (!searchReady) throw httpError('Search index is not available', 503);
       if (!matchQuery || typeof matchQuery !== 'string') throw httpError('q is required', 400);
       const tid = requireInt(translationId, 'translationId');
       const books = Array.isArray(bookFilters)
         ? bookFilters.filter(Boolean).map(b => String(b).toLowerCase())
         : [];
-      const stmt = getSearchStmt(books.length);
+      // Letters and digits only, so nothing in a word can act as a GLOB wildcard.
+      const words = (Array.isArray(exactWords) ? exactWords : [])
+        .map(String).filter(w => /^=?[\p{L}\p{N}]+$/u.test(w)).slice(0, 20);
+      const pattern = w => '*[^a-z0-9]' + w.replace('=', '') + '[^a-z0-9]*';
+      const required = words.filter(w => w[0] === '=');
+      const stmt = getSearchStmt(books.length, words.length, required.length);
       try {
-        return stmt.all(matchQuery, ...books, tid);
+        return mergeSearchHits(stmt.all(...words.map(pattern), matchQuery, ...books, ...required.map(pattern)), tid);
       } catch (err) {
         // A verses_fts built before the orig/orig_x columns existed fails
         // with "no such column" — that's a stale index, not a bad query.

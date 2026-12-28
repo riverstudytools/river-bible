@@ -203,20 +203,22 @@ app.get('/api/books/:translationId/:bookKey/structure', (req, res) => {
   }
 });
 
-// GET /api/search?q=<fts5 match query>&translationId=<id>&books=<comma-separated book names>
+// GET /api/search?q=<fts5 match query>&translationId=<id>&books=<comma-separated book names>&words=<comma-separated words>
 // q is expected to already be a well-formed FTS5 MATCH expression built
 // client-side by renderSearchPlan() (see parseSearchQuery() in
 // index.html) — it's passed as a bound parameter, never interpolated
 // into SQL, so free-text input here is safe. books is optional — a
 // comma-separated list of book names pulled from any book: filters in
 // the query (book names never contain commas, so a plain split is safe)
-// — omitted entirely, it searches every book.
+// — omitted entirely, it searches every book. words is optional too: the
+// words whose exact form ranks first (see search() in db-queries.js).
 app.get('/api/search', (req, res) => {
   try {
     const books = typeof req.query.books === 'string'
       ? req.query.books.split(',').map(b => b.trim()).filter(Boolean)
       : [];
-    const rows = queries.search(req.query.q, req.query.translationId, books);
+    const words = typeof req.query.words === 'string' ? req.query.words.split(',').filter(Boolean) : [];
+    const rows = queries.search(req.query.q, req.query.translationId, books, words);
     res.json({ ok: true, rows });
   } catch (err) {
     sendError(res, err);

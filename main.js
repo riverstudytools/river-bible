@@ -224,7 +224,7 @@ function registerIpcHandlers() {
   ipcMain.handle('db:getChapterWords', (event, translationId, bookKey, fromChapter, toChapter) => queries.getChapterWords(translationId, bookKey, fromChapter, toChapter));
   ipcMain.handle('db:getAvailableBooks', (event, translationId) => queries.getAvailableBooks(translationId));
   ipcMain.handle('db:getBookStructure', (event, translationId, bookKey) => queries.getBookStructure(translationId, bookKey));
-  ipcMain.handle('db:search', (event, matchQuery, translationId, bookFilters) => queries.search(matchQuery, translationId, bookFilters));
+  ipcMain.handle('db:search', (event, matchQuery, translationId, bookFilters, exactWords) => queries.search(matchQuery, translationId, bookFilters, exactWords));
   ipcMain.handle('db:getLexiconEntry', (event, strong) => queries.getLexiconEntry(strong));
   ipcMain.handle('db:getWordOccurrences', (event, strong, translationId) => queries.getWordOccurrences(strong, translationId));
   ipcMain.handle('db:getVersificationLinks', (event, bookKey) => queries.getVersificationLinks(bookKey));

@@ -139,10 +139,11 @@ export async function getBookStructure(translationId, bookKey) {
 // running. bookFilters is an array of lowercase book names pulled from
 // any book: filters in the query (see extractBookFilters() in
 // index.html) — omit it, or pass an empty array, to search every book.
-// Returns an array of row objects.
-export async function search(matchQuery, translationId, bookFilters) {
+// exactWords is the list of searched words whose exact form should rank
+// first (see search() in db-queries.js). Returns an array of row objects.
+export async function search(matchQuery, translationId, bookFilters, exactWords) {
   if (localApi) {
-    return await localApi.search(matchQuery, translationId, bookFilters || []);
+    return await localApi.search(matchQuery, translationId, bookFilters || [], exactWords || []);
   }
   const params = new URLSearchParams({ q: matchQuery, translationId: String(translationId) });
   if (bookFilters && bookFilters.length) {
@@ -150,6 +151,7 @@ export async function search(matchQuery, translationId, bookFilters) {
     // avoids repeated-key query-string handling on the server.
     params.set('books', bookFilters.join(','));
   }
+  if (exactWords && exactWords.length) params.set('words', exactWords.join(','));
   const data = await fetchJson('/api/search?' + params.toString());
   return data.rows;
 }

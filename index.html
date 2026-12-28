@@ -3073,6 +3073,7 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
               <div><code>faith NOT works</code> → excludes works</div>
               <div><code>(faith OR trust) AND grace</code> → grouping</div>
               <div><code>"word of God"</code> → exact phrase</div>
+              <div>Other forms of a word (<code>love</code>, loved) are found too, after exact matches; quote it for the exact word only</div>
               <div><code>book:Genesis</code> or <code>book:gen</code> → restrict to a book</div>
               <div><code>faith*</code> → any word starting with faith</div>
               <div>Greek/Hebrew: accents &amp; points are ignored, words match by prefix (quote for whole word); add <code>diacritics:keep</code> to match accents exactly</div>
@@ -3184,6 +3185,7 @@ h3.section-hdg + .psalm-hdg{ margin-top:2px; }
               <div><code>faith NOT works</code> → excludes works</div>
               <div><code>(faith OR trust) AND grace</code> → grouping</div>
               <div><code>"word of God"</code> → exact phrase</div>
+              <div>Other forms of a word (<code>love</code>, loved) are found too, after exact matches; quote it for the exact word only</div>
               <div><code>book:Genesis</code> or <code>book:gen</code> → restrict to a book</div>
               <div><code>faith*</code> → any word starting with faith</div>
               <div>Greek/Hebrew: accents &amp; points are ignored, words match by prefix (quote for whole word); add <code>diacritics:keep</code> to match accents exactly</div>
@@ -3656,13 +3658,13 @@ async function getBookStructure(tid, bookKey){
   var k = await aliasDbKey(tid, bookKey);
   return unaliasRowBooks(await _getBookStructure(tid, k), k, bookKey);
 }
-async function dbSearch(query, tid, books){
+async function dbSearch(query, tid, books, exactWords){
   var b = books;
   if (books && books.length){
     b = books.slice();
     books.forEach(function(x){ (GREEK_VARIANTS_OF[x] || []).forEach(function(v){ if (b.indexOf(v) === -1) b.push(v); }); });
   }
-  var rows = await _dbSearch(query, tid, b);
+  var rows = await _dbSearch(query, tid, b, exactWords);
   if (tid != null){
     try {
       var m = await bookAliasesFor(tid), rev = {};
@@ -4961,7 +4963,12 @@ function updateAppTitle() {
    scoreTier(): verses where the typed words appear as one contiguous
    run outrank verses where they merely appear in the typed order,
    which in turn outrank verses where they appear in some other order
-   entirely.
+   entirely. Above all of that, verses with the words exactly as typed come
+   before verses that only have other forms of them (the index stems English,
+   so "love" also finds "loved", and "lording" finds every "LORD"); the
+   database does that part, before its 1000-result limit — see
+   exactSearchWords() and search() in db-queries.js. A quoted word or phrase
+   must match exactly.
 
    Query syntax (see parseSearchQuery and friends below): quoted
    "phrases", AND/OR/NOT (ALL CAPS only \u2014 lowercase "and"/"or"/"not"
@@ -5488,7 +5495,26 @@ function renderSearchPlan(plan, keepDiacritics){
   return { ftsQuery: parts.join(' '), positiveTerms: positiveTerms };
 }
 
-// Full pipeline: raw search-box text -> { ftsQuery, positiveTerms, books }.
+// The searched words that should be looked for exactly as typed as well as in
+// their other forms, for search() in db-queries.js. Only English/Latin ones:
+// those are the words the index stems. Not prefix searches (faith*), which ask
+// for other forms. "=" marks a word from a quoted phrase, which must match
+// exactly — except in a search with OR, where no one phrase is required.
+function exactSearchWords(positiveTerms, hasOr){
+  var words = [];
+  positiveTerms.forEach(function(t){
+    if (t.prefix || ORIGINAL_SCRIPT_RE.test(t.text)) return;
+    foldText(t.text).split(/[^\p{L}\p{N}]+/u).filter(Boolean).forEach(function(w){
+      words = words.filter(function(x){ return x !== w; });
+      if (words.indexOf('=' + w) !== -1) return;
+      words.push(t.quoted && !hasOr ? '=' + w : w);
+    });
+  });
+  return words;
+}
+
+// Full pipeline: raw search-box text -> { ftsQuery, positiveTerms, books,
+// exactWords, exactNeeded }.
 // ftsQuery is null for an empty/whitespace-only query (nothing to
 // search). books is a lowercase-book-key array (possibly empty) pulled
 // from any book: filters, ready to hand straight to dbSearch. Throws a
@@ -5507,9 +5533,14 @@ function parseSearchQuery(str){
     throw new Error('Add a word or phrase to search for, along with book:.');
   }
   var rendered = renderSearchPlan(buildSearchPlan(tokens), keepDiacritics);
+  var hasOr = tokens.some(function(t){ return t.type === 'op' && t.value === 'OR'; });
+  var exactWords = exactSearchWords(rendered.positiveTerms, hasOr);
   return {
     ftsQuery: rendered.ftsQuery,
     positiveTerms: rendered.positiveTerms,
+    exactWords: exactWords,
+    // How many of them a verse needs to count as an exact match.
+    exactNeeded: hasOr ? Math.min(1, exactWords.length) : exactWords.length,
     books: extracted.books.map(function(b){ return b.toLowerCase(); })
   };
 }
@@ -5557,16 +5588,27 @@ function highlightSnippet(tokens, text){
   return escapeHtml(text).replace(re, '<mark>$1</mark>');
 }
 
+// How many of exactWords (see exactSearchWords) text has as whole words.
+function countExactWords(exactWords, text){
+  var has = {};
+  foldText(text).split(/[^\p{L}\p{N}]+/u).forEach(function(w){ has[w] = true; });
+  return exactWords.filter(function(w){ return has.hasOwnProperty(w.replace('=', '')); }).length;
+}
+
 // Runs one search across every translation and returns up to 1000
 // scored, ranked results. See the SEARCH header comment above for the
 // shape of the underlying query.
 async function runSearchQuery(queryStr, paneIndex){
   var parsed = parseSearchQuery(queryStr);
   if (!parsed.ftsQuery) return [];
-  var rows = await dbSearch(parsed.ftsQuery, currentTabTranslationId(paneIndex), parsed.books);
+  var rows = await dbSearch(parsed.ftsQuery, currentTabTranslationId(paneIndex), parsed.books, parsed.exactWords);
 
   var results = rows.map(function(r){
-    var displayText = r.activeText || r.hitText;
+    // Show the open translation's wording, unless only another translation has the words as typed.
+    var exact = r.exact || 0;
+    var inActive = exact > 0 && !!r.activeText && countExactWords(parsed.exactWords, r.activeText) >= exact;
+    var useHit = !r.activeText || (exact > 0 && !inActive && !!r.hitText);
+    var displayText = useHit ? r.hitText : r.activeText;
     var tier = scoreTier(parsed.positiveTerms, displayText);
     return {
       book: r.book,
@@ -5577,12 +5619,18 @@ async function runSearchQuery(queryStr, paneIndex){
       snippet: highlightSnippet(parsed.positiveTerms, displayText || ''),
       rank: r.rank,
       tier: tier,
+      exact: exact,
+      exactMatch: exact >= parsed.exactNeeded,
+      inActive: inActive,
       fromOtherTranslation: !r.activeText,
+      otherWording: useHit && !!r.activeText,
       otherTranslationCode: r.hitTranslationCode
     };
   });
 
   results.sort(function(a, b){
+    if (b.exact !== a.exact) return b.exact - a.exact;
+    if (b.inActive !== a.inActive) return b.inActive ? 1 : -1;
     if (b.tier !== a.tier) return b.tier - a.tier;
     return a.rank - b.rank;
   });
@@ -5645,16 +5693,27 @@ function renderSearchResults(paneIndex){
     return;
   }
 
-  var html = moduleSummary + '<div class="sidebar-count">' + filtered.length + ' result' + (filtered.length === 1 ? '' : 's') +
-    (filtered.length >= 1000 ? ' (showing first 1000)' : '') + '</div>';
+  // Exact matches come first; say how many there are, and mark where verses
+  // with only other forms of the words begin.
+  var firstOther = filtered.findIndex(function(r){ return !r.exactMatch; });
+  var plural = function(n, one, many){ return n + ' ' + (n === 1 ? one : many); };
+  var limitNote = pane.searchResults.length >= 1000 ? ' (showing first 1000)' : '';
+  var html = moduleSummary + '<div class="sidebar-count">' + (firstOther > 0
+    ? plural(firstOther, 'exact match', 'exact matches')
+    : plural(filtered.length, 'result', 'results') + limitNote) + '</div>';
 
-  html += filtered.map(function(r){
+  html += filtered.map(function(r, i){
     var idx = pane.searchResults.indexOf(r);
+    var divider = i === firstOther && i > 0
+      ? '<div class="sidebar-count">' + plural(filtered.length - i, 'verse', 'verses') + ' with other forms of the words' + limitNote + '</div>'
+      : '';
     var ref = bookChapterLabel(r.book) + ' ' + r.chapter + ':' + r.verse;
     var note = r.fromOtherTranslation && r.otherTranslationCode
       ? ' <span class="result-testament">(' + escapeHtml(r.otherTranslationCode) + ' only)</span>'
+      : r.otherWording && r.otherTranslationCode
+      ? ' <span class="result-testament">(' + escapeHtml(r.otherTranslationCode) + ' wording)</span>'
       : '';
-    return '' +
+    return divider +
       '<div class="result-card" data-idx="' + idx + '">' +
       '  <div class="result-ref">' + escapeHtml(ref) + '<span class="result-testament">' + r.testament + '</span>' + note + '</div>' +
       '  <div class="result-snippet">' + (r.snippet || '<em>(no text available in any translation)</em>') + '</div>' +

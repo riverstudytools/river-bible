@@ -192,7 +192,7 @@ CREATE VIRTUAL TABLE verses_fts USING fts5(
 ```
 External-contentless FTS5 table (it owns its own copy of `text`, not a `content=` shadow of `verse_text`) using the Porter-stemming Unicode61 tokenizer. All metadata columns are `UNINDEXED` — present for filtering/display but not tokenized for search — so only `text` itself is actually matched against. Populated from the exact same per-verse flattening pass as `verse_text` (built in lockstep, one row per translation × verse). **Dropped and fully recreated on every run** (`DROP TABLE` + `CREATE VIRTUAL TABLE`), unlike the other optional tables, which use `CREATE TABLE IF NOT EXISTS` — this is how schema changes to the FTS column set get picked up.
 
-Queried with FTS5 `MATCH` and ranked with `bm25()`; results are grouped down to one best-ranked hit per (book, chapter, verse) across translations, then optionally filtered to a caller-supplied book list.
+Queried with FTS5 `MATCH`, optionally filtered to a caller-supplied book list. The stemmer reduces both sides ("lording" matches every "LORD"), so rows are ranked first by how many of the searched words they have exactly as typed, then by `bm25()`; words from a quoted phrase must match exactly. Matches from a translation with another verse numbering are then converted to the open translation's own (`mergeSearchHits` in `db-queries.js`), and each verse is listed once.
 
 ### `lexicon_word_occurrences` *(built by `build_word_index.py`)*
 
@@ -267,7 +267,7 @@ verses_fts (FTS5, denormalized snapshot of verse text across translations, for s
 
 **Occurrences sidebar:** resolved Strong's number → `lexicon_word_occurrences` for every location, left-joined to `verse_text` for a snippet, plus a correlated subquery back into `words`/`edits` for the *exact* gloss used at that verse in the currently active translation (not just aggregate stats) → `lexicon_gloss_stats` separately for the frequency breakdown shown as filter chips.
 
-**Search:** client builds an FTS5 `MATCH` expression (never raw user SQL) → `verses_fts`, optionally book-filtered, ranked by `bm25()`, deduplicated to best hit per verse-location, then left-joined to `verse_text` for the currently active translation's own wording of that verse.
+**Search:** client builds an FTS5 `MATCH` expression (never raw user SQL) plus the list of words to prefer exactly as typed → `verses_fts`, optionally book-filtered, ranked by exact words, then `bm25()` → each hit renumbered to the open translation via `versification_links` and deduplicated → that translation's own wording from `verse_text`.
 
 **OT reference links (footnotes and cross-reference lines):** a reference to an OT book found in a footnote or a `crossref` line is first read in the numbering its source book implies — the translation's NT half of `versification` when the footnote/xref sits in an NT book, its OT half otherwise — then converted (via the same `versification_links` edges, cached per book in the client) into the numbering of the translation that will open. Each such link is followed by a link for the other Hebrew text type (MT<->LXX; Vulgate not offered yet) that opens in the first translation of that type in the user's translation list which actually has the book. A verse with no equivalent in one type simply gets no link for it, and the remaining link is labelled with its type. Nothing is fetched at all when the library has only one Hebrew text type and the tag has no NT half.
 

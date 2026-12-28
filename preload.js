@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getChapterWords: (translationId, bookKey, fromChapter, toChapter) => ipcRenderer.invoke('db:getChapterWords', translationId, bookKey, fromChapter, toChapter),
   getAvailableBooks: (translationId) => ipcRenderer.invoke('db:getAvailableBooks', translationId),
   getBookStructure: (translationId, bookKey) => ipcRenderer.invoke('db:getBookStructure', translationId, bookKey),
-  search: (matchQuery, translationId, bookFilters) => ipcRenderer.invoke('db:search', matchQuery, translationId, bookFilters),
+  search: (matchQuery, translationId, bookFilters, exactWords) => ipcRenderer.invoke('db:search', matchQuery, translationId, bookFilters, exactWords),
   getLexiconEntry: (strong) => ipcRenderer.invoke('db:getLexiconEntry', strong),
   getWordOccurrences: (strong, translationId) => ipcRenderer.invoke('db:getWordOccurrences', strong, translationId),
   getVersificationLinks: (bookKey) => ipcRenderer.invoke('db:getVersificationLinks', bookKey),
