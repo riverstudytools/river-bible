@@ -36,6 +36,17 @@ WORD_PUNCT_RE = re.compile(r"^([^\w\[\]'\u2019]*)(\[[\w'\u2019\-]+\]|[\w'\u2019\
 SUPPLIED_CORE_RE = re.compile(r"^([^\w'\u2019]*)(.*?)([^\w'\u2019]*)$", re.UNICODE)
 
 
+# A contraction or possessive tagged as two words, \w can|...\w*’\w t|...\w*: one word, "can’t", with the first
+# part's Strong's number.
+SPLIT_CONTRACTION_RE = re.compile(
+    r'(\\\+?w\s+[^|\\]*[^|\\\s])\s*((?:\|[^\\*]*)?\\\+?w\*)’'
+    r'\\\+?w\s+(s|t|d|m|ll|re|ve)\s*(?:\|[^\\*]*)?\\\+?w\*', re.IGNORECASE)
+# The same with only the ending tagged, isn’\w t|...\w*. That Strong's number isn't the word's, so it is dropped.
+TAGGED_ENDING_RE = re.compile(r'(?<=[^\W\d_]’)\\\+?w\s+(s|t|d|m|ll|re|ve)\s*(?:\|[^\\*]*)?\\\+?w\*', re.IGNORECASE)
+# Where a dash joins a tagged word to another word with no space: "ground—man" is two words.
+DASH_JOIN_RE = re.compile(r'(?<=[\w’”?!.,;:)\]*][—–])(?=__USFM_WORD_\d)|(__USFM_WORD_\d+__[^\s\w\\]*[—–])(?=[^\W_])')
+
+
 def bracket_supplied(m):
     """Bracket each word of an \\add span by itself: "the strain," -> "[the] [strain],". Every word is its own
     row in the database, and the app underlines only a bracket pair that opens and closes in one row."""
@@ -127,7 +138,13 @@ def parse_usfm_word_tokens(raw_text, no_hebrew=False):
         })
         return f"__USFM_WORD_{idx}__"
 
+    clean_text = SPLIT_CONTRACTION_RE.sub(r'\1’\3\2', clean_text)
+    clean_text = TAGGED_ENDING_RE.sub(r'\1', clean_text)
     processed_text = usfm_w_pattern.sub(replace_usfm_w, clean_text)
+    # Keep a dash with the word before it when Jesus’ words end between them.
+    processed_text = re.sub(r'\\\+?wj\*(?=[—–])', '', processed_text)
+    # Each token below can hold only one tagged word, so split "ground—man" after its dash.
+    processed_text = DASH_JOIN_RE.sub(lambda m: (m.group(1) or '') + ' ', processed_text)
 
     # 1. Convert USFM \add ... \add* (or nested \+add ... \+add*) to bracket delimiters
     #    Uses temporary ASCII symbols like '\x02' and '\x03' to avoid collision with punctuation splitting.
@@ -248,6 +265,12 @@ def parse_usfm_word_tokens(raw_text, no_hebrew=False):
         pending_par = None
         if pending_notes:          # note appeared before any word: attach to first word
             attach_notes(final_words[-1])
+
+    # A placeholder still in the text would be shown to readers in place of its word, so stop instead.
+    for w in final_words:
+        shown = w['beg_q'] + w['gloss'] + w['pnc']
+        if re.search(r'__(?:USFM_WORD|NOTE|LINE|GREEKONLY)_', shown):
+            raise ValueError(f'could not separate the words in "{shown}": {raw_text[:300]}')
 
     return final_words
 
