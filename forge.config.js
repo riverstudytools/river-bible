@@ -15,7 +15,8 @@ module.exports = {
     extraResource: process.env.RIVER_BIBLE_COPY_DB_SEPARATELY ? [] : ['./bible.sqlite'],
     ignore: [
       /\/import($|\/)/,
-      /^\/bible\.sqlite(-shm|-wal)?$/,
+      /^\/bible\.sqlite/,       // the database (added as an extraResource above) and any backups of it beside it
+      /\.bak(-[^/]*)?$/,
       /^\/modules($|\/)/,      // a dev's installed modules never get baked into the app
       /^\/test($|\/)/,
       /^\/android($|\/)/,     // the Android app, including its large build folder
