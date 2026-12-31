@@ -12366,10 +12366,21 @@ function buildVerseSelectionCopyText(pane){
   return finalizeCopyText(pieces.join('\n'), pane, verses);
 }
 
+// Whether the reader last clicked in a sidebar (or a module's frame there): Copy then leaves the
+// verses picked by number alone, since what's being copied is the sidebar's text.
+var lastPointerInSidebar = false;
+document.addEventListener('pointerdown', function(e){
+  lastPointerInSidebar = !!(e.target.closest && e.target.closest('.search-sidebar'));
+}, true);
+
 document.addEventListener('copy', function(e){
   // Text selected in a box (the reference bar, a search box) copies as it is.
   var field = document.activeElement;
   if (field && (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA') && field.selectionStart !== field.selectionEnd) return;
+  // Copying from the sidebar, or from a module's frame there: its text as it is, never quoted.
+  if (field && field.tagName === 'IFRAME') return;
+  var sidebarSel = window.getSelection();
+  if (lastPointerInSidebar && sidebarSel && !sidebarSel.isCollapsed) return;
 
   // Verses picked by number (see handleVerseNumberClick) or a drag over text,
   // whichever came last: a leftover text selection doesn't beat a later verse
@@ -12409,7 +12420,11 @@ document.addEventListener('copy', function(e){
     if (entry && entry.verse) verses.push(entry.verse);
   }
 
-  var text = finalizeCopyText(cleanCopiedContainerText(container), pane, verses);
+  // Only a heading (no verse text in it): copied as it is, without quotes or a citation.
+  var tabNow = getTab(pane.tabId);
+  var text = (!verses.length && !(tabNow && tabNow.doc))
+    ? cleanCopiedContainerText(container)
+    : finalizeCopyText(cleanCopiedContainerText(container), pane, verses);
 
   e.clipboardData.setData('text/plain', text);
   e.preventDefault();
