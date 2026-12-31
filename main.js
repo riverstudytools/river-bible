@@ -502,7 +502,11 @@ function buildMenuTemplate(win, settings) {
         { role: 'delete' },
         { role: 'selectAll' },
         { type: 'separator' },
-        { label: 'Find in Page\u2026', accelerator: 'CmdOrCtrl+F', click: () => sendAction('find-in-page') },
+        { label: 'Find in Page\u2026', accelerator: 'CmdOrCtrl+F', click: () => {
+          // The page needs keyboard focus for the find box to take it.
+          (BrowserWindow.getFocusedWindow() || win).webContents.focus();
+          sendAction('find-in-page');
+        } },
         { type: 'separator' },
         // Prints just the Bible text of whichever pane has focus — see
         // index.html's printPaneText and its 'print' menu-action case.

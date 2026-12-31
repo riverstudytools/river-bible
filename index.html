@@ -13059,7 +13059,18 @@ if (window.electronAPI && window.electronAPI.findInPage){
     findInput.focus();
     findInput.select();
     if (findInput.value) doFind(true, true);
+    // From the menu, keyboard focus may still be on its way back to the page.
+    setTimeout(function(){ if (!findBar.hidden && document.activeElement !== findInput){ findInput.focus(); findInput.select(); } }, 50);
   };
+  // Chromium's find clears the page's focus (or moves it to a link holding the match) each time it
+  // moves to a match, and this box is part of the page: without this, focus leaves it after every
+  // letter typed. A search started from the box puts focus back, with the caret where it was.
+  var findRefocusUntil = 0, findCaret = null;
+  function keepFindFocus(){
+    if (findBar.hidden || document.activeElement === findInput || Date.now() > findRefocusUntil) return;
+    findInput.focus();
+    if (findCaret) findInput.setSelectionRange(findCaret[0], findCaret[1]);
+  }
   function closeFindBar(){
     findBar.hidden = true;
     findCount.textContent = '';
@@ -13072,11 +13083,16 @@ if (window.electronAPI && window.electronAPI.findInPage){
       if (window.electronAPI.stopFindInPage) window.electronAPI.stopFindInPage('clearSelection');
       return;
     }
+    if (document.activeElement === findInput){
+      findRefocusUntil = Date.now() + 1500;
+      findCaret = [findInput.selectionStart, findInput.selectionEnd];
+    }
     window.electronAPI.findInPage(text, { forward: forward !== false, findNext: !!findNext });
   }
 
   if (window.electronAPI.onFoundInPage){
     window.electronAPI.onFoundInPage(function(result){
+      keepFindFocus();
       if (!result || !result.matches){ findCount.textContent = findInput.value ? '0/0' : ''; return; }
       findCount.textContent = result.activeMatchOrdinal + '/' + result.matches;
     });
