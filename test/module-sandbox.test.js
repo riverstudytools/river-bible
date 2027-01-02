@@ -158,3 +158,19 @@ test('the manifest\'s document and search contributions reach River, checked', (
   assert.equal(bad.contributes.search, undefined);
   assert.deepStrictEqual(describeManifest(base).contributes, { sidebarPanes: [] });
 });
+
+test('the settings a module declares reach River, checked', () => {
+  const { describeManifest } = require('../module-sandbox');
+  const d = describeManifest({ id: 'mod', name: 'Mod', riverApi: 1, contributes: { settings: [
+    { id: 'hideThings', type: 'boolean', default: true, label: 'Hide things', hint: 'Why', extra: 'dropped' },
+    { id: 'hideThings', type: 'boolean', label: 'the same id again' },
+    { id: 'plain', type: 'boolean', default: 'yes' },
+    { id: '__proto__', type: 'boolean' },
+    { id: 'colour', type: 'choice' },
+    null,
+  ] } });
+  assert.deepStrictEqual(d.contributes.settings, [
+    { id: 'hideThings', type: 'boolean', default: true, label: 'Hide things', hint: 'Why' },
+    { id: 'plain', type: 'boolean', default: false, label: 'plain', hint: '' },
+  ]);
+});

@@ -472,6 +472,19 @@ function sanitizeContributes(c) {
       label: String(s.label || s.op).slice(0, 16),
     };
   }
+  // Switches River keeps for the module (Preferences ▸ Modules) and tells it about.
+  const settings = [];
+  for (const o of (c && Array.isArray(c.settings) ? c.settings : []).slice(0, 8)) {
+    if (!o || o.type !== 'boolean' || typeof o.id !== 'string' || !OP_RE.test(o.id) || settings.some((x) => x.id === o.id)) continue;
+    settings.push({
+      id: o.id,
+      type: 'boolean',
+      default: o.default === true,
+      label: String(o.label || o.id).slice(0, 60),
+      hint: String(o.hint || '').slice(0, 300),
+    });
+  }
+  if (settings.length) out.settings = settings;
   return out;
 }
 
