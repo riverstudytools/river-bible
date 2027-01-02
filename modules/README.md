@@ -80,7 +80,8 @@ modules/fathers/
   "contributes": {
     "sidebarPanes": [ { "id": "fathers", "label": "Fathers", "title": "Church Fathers" } ],
     "documents": { "op": "document", "label": "Church Fathers", "references": true },
-    "search": { "op": "searchDocuments", "label": "Fathers" }
+    "search": { "op": "searchDocuments", "label": "Fathers" },
+    "settings": [ { "id": "hideSpurious", "type": "boolean", "default": true, "label": "Hide spurious works", "hint": "…" } ]
   }
 }
 ```
@@ -91,6 +92,7 @@ modules/fathers/
 - `contributes.sidebarPanes`: up to four sidebar tabs. `label` is the tab text and `title` is the sidebar heading.
 - `contributes.documents`: texts River shows in its own reader tabs (see [Documents](#documents)). `op` is the server op that returns one; `label` names the module's texts in messages. With `"references": true`, River offers the module what's typed into the address bar that isn't a Bible reference.
 - `contributes.search`: a server op River runs alongside its own search (see [Search](#search)). `label` is the filter button's text, at most 16 characters.
+- `contributes.settings`: up to eight on/off switches River keeps for the module (see [Settings](#settings)).
 
 ## Server code
 
@@ -123,6 +125,7 @@ river.openReference('John 1:14');                // opens in a new tab; { newTab
 river.openExternal('https://…');                 // http(s) only, in the system browser
 river.setState({ … });                           // per-tab state (JSON, up to 200 kB)
 river.setTitle('…');                             // the sidebar heading
+river.setSetting('hideSpurious', false);         // one of the settings the manifest declares
 ```
 
 `ctx` looks like this:
@@ -140,6 +143,7 @@ river.setTitle('…');                             // the sidebar heading
   },
   translation: { id: 2, name: 'Brenton Septuagint', versification: 'LXX' },
   state: { … },             // what this tab last passed to setState, or null
+  settings: { hideSpurious: true },   // every setting the manifest declares
   mobile: false
 }
 ```
@@ -147,6 +151,12 @@ river.setTitle('…');                             // the sidebar heading
 A module keyed on standard references should use `target.standard`. `river.openReference()` takes standard numbering too, and River converts it for the open translation. Pass `{ standard: false }` if the reference is already in that translation's numbering.
 
 In the pane, `<a data-ref="John 3:16">` opens a Bible reference and `<a href="https://…">` opens the system browser.
+
+## Settings
+
+A setting in `contributes.settings` applies to all of River, where `river.setState()` belongs to one tab. Each has an `id` (letters, digits and underscores), `"type": "boolean"` (the only type so far), a `default`, a `label` and a `hint`. River saves them with its own preferences, shows each as a switch on the module's card in Preferences ▸ Modules, and passes their values as `ctx.settings` and as `settings` in the arguments of the search op.
+
+`river.setSetting(id, value)` changes one from the pane. Whichever side changes it, every open pane of the module gets a new context, and searches are run again. A River from before settings has no `river.setSetting` and sends no `settings`, so check for them.
 
 ## Documents
 
@@ -187,7 +197,7 @@ River saves `ref` and `title` with the tab and fetches the document again when i
 
 ## Search
 
-With `contributes.search`, every search in River also calls the op with `{ q, limit }`. `q` is the search's words without River's own syntax (quotes, `AND`/`OR`/`NOT`, `book:`); a search with a `book:` filter doesn't reach modules. Return:
+With `contributes.search`, every search in River also calls the op with `{ q, limit, settings }` (`settings` as in [Settings](#settings)). `q` is the search's words without River's own syntax (quotes, `AND`/`OR`/`NOT`, `book:`); a search with a `book:` filter doesn't reach modules. Return:
 
 ```js
 { results: [ { ref: 'anf01/ix.iv.iv#ix.iv.iv-p2', title: 'Irenæus, Against Heresies 3.3.2', detail: 'ANF 1:415', snippet: '…plain text…' } ] }

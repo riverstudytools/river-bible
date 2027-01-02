@@ -1111,6 +1111,7 @@ html.dark .chapter-nav-btn:disabled{ opacity:.22; }
 .module-card-meta a{ color:var(--accent); }
 .module-card-error{ font-size:.88em; color:var(--red-letter); margin-top:6px; overflow-wrap:anywhere; }
 .module-card-note{ font-size:.88em; color:var(--dim-fg); margin-top:6px; }
+.module-setting-row{ margin-top:8px; padding-left:0; padding-right:0; }
 .module-card-actions{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .module-card-actions:empty{ display:none; }
 .module-card-actions .btn.danger{ color:var(--red-letter); }
@@ -3523,6 +3524,7 @@ var state = {
   updateMode: 'github',
   updateUrl: '',
   disabledModules: [],      // module ids switched off in Preferences ▸ Modules
+  moduleSettings: {},       // module id -> { setting id: true/false }, where changed from the module's default (see moduleSettingsFor)
   tabs: [],              // open tabs, in tab-strip display order
   mru: [],               // tab ids, most-recently-used first (drives the alt-tab-style switcher)
   focusedPaneIndex: 0,    // which pane the search box / nav buttons / keyboard shortcuts act on
@@ -5829,6 +5831,7 @@ function switchSidebarMode(paneIndex, mode){
      openExternal(url)       open an http(s) link in the system browser
      setState(obj)           remember per-tab state (restored with the tab)
      setTitle(text)          the sidebar title
+     setSetting(id, on)      change one of the module's own settings
 
    In return the frame receives the passage in view ("context") whenever it
    changes, and River's theme colours.
@@ -5865,6 +5868,57 @@ function normalizeModuleIdList(v){
   if (!Array.isArray(v)) return [];
   return v.filter(function(x){ return typeof x === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(x); })
           .filter(function(x, i, arr){ return arr.indexOf(x) === i; });
+}
+
+// Settings a module declares (contributes.settings: on/off switches). They apply to all of River, unlike
+// setState's per-tab state: shown on the module's card in Preferences ▸ Modules, sent to its panes with the
+// passage in view and to its search op, and changed from either side.
+var MODULE_SETTING_ID_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+function normalizeModuleSettings(v){
+  var out = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  normalizeModuleIdList(Object.keys(v)).forEach(function(id){
+    var from = v[id];
+    if (!from || typeof from !== 'object') return;
+    Object.keys(from).forEach(function(k){
+      if (!MODULE_SETTING_ID_RE.test(k) || typeof from[k] !== 'boolean') return;
+      (out[id] = out[id] || {})[k] = from[k];
+    });
+  });
+  return out;
+}
+function declaredModuleSettings(moduleId){
+  var m = moduleRegistry.modules[moduleId];
+  return (m && m.contributes && m.contributes.settings) || [];
+}
+// { setting id: value } for everything the module declares.
+function moduleSettingsFor(moduleId){
+  var saved = state.moduleSettings[moduleId] || {}, out = {};
+  declaredModuleSettings(moduleId).forEach(function(s){
+    out[s.id] = typeof saved[s.id] === 'boolean' ? saved[s.id] : s.default;
+  });
+  return out;
+}
+function setModuleSetting(moduleId, id, on){
+  if (!declaredModuleSettings(moduleId).some(function(s){ return s.id === id; })) return;
+  if (moduleSettingsFor(moduleId)[id] === on) return;
+  var mine = state.moduleSettings[moduleId] = state.moduleSettings[moduleId] || {};
+  mine[id] = on;
+  scheduleSaveSettings();
+  moduleSettingsChanged();
+}
+// Tells the open module panes, and redoes searches that were made with the old settings.
+function moduleSettingsChanged(){
+  panes.forEach(function(pane, paneIndex){
+    pushModuleContext(paneIndex);
+    if (!pane.lastSearchQuery || !(moduleRegistry.searches || []).length) return;
+    if (pane.sidebarMode === 'search' && pane.searchSidebarOpen) runSearch(pane.lastSearchQuery, paneIndex, pane.searchFromSidebar);
+    else pane.searchStale = true;
+  });
+  state.tabs.forEach(function(t){      // tabs not showing: when they're next opened
+    if (t.sidebarState && t.sidebarState.lastSearchQuery) t.sidebarState.searchStale = true;
+  });
+  if (!settingsOverlay.hidden) renderModulesSettings();
 }
 
 function fetchModuleList(){
@@ -6072,7 +6126,8 @@ var MODULE_FRAME_BRIDGE = '(' + function(){
     },
     openExternal: function(url){ send({ type: 'openExternal', url: String(url) }); },
     setState: function(s){ send({ type: 'setState', state: s === undefined ? null : s }); },
-    setTitle: function(t){ send({ type: 'setTitle', title: String(t == null ? '' : t) }); }
+    setTitle: function(t){ send({ type: 'setTitle', title: String(t == null ? '' : t) }); },
+    setSetting: function(id, on){ send({ type: 'setSetting', id: String(id), value: !!on }); }
   });
   // <a data-ref="John 3:16"> opens a Bible reference; http(s) links go to the
   // system browser; anything else would only navigate the frame, so it's ignored.
@@ -6258,6 +6313,7 @@ async function moduleContextForPane(paneIndex, key){
     target: target,
     translation: { id: tid, name: info ? (info.name || info.code || String(tid)) : String(tid), versification: info ? (info.versification || 'MT') : 'MT' },
     state: (pane.moduleStates && pane.moduleStates[key] !== undefined) ? pane.moduleStates[key] : null,
+    settings: moduleSettingsFor((moduleRegistry.byKey[key] || {}).moduleId),
     mobile: isMobileLayout()
   };
 }
@@ -6375,6 +6431,10 @@ window.addEventListener('message', async function(e){
     if (json === undefined || json.length > MODULE_STATE_MAX_CHARS) return;
     if (!pane.moduleStates) pane.moduleStates = {};
     pane.moduleStates[frame.key] = JSON.parse(json);
+    return;
+  }
+  if (m.type === 'setSetting'){
+    if (typeof m.id === 'string' && typeof m.value === 'boolean') setModuleSetting(entry.moduleId, m.id, m.value);   // its own only
     return;
   }
   if (m.type === 'setTitle'){
@@ -6851,7 +6911,7 @@ async function runModuleSearches(queryStr){
   var out = {};
   if (!q) return out;
   await Promise.all((moduleRegistry.searches || []).map(function(s){
-    return callModule(s.moduleId, s.op, { q: q.slice(0, 500), limit: 100 }).then(function(r){
+    return callModule(s.moduleId, s.op, { q: q.slice(0, 500), limit: 100, settings: moduleSettingsFor(s.moduleId) }).then(function(r){
       var list = r && Array.isArray(r.results) ? r.results : (Array.isArray(r) ? r : []);
       out[s.key] = {
         label: s.label, moduleId: s.moduleId, error: null,
@@ -13464,6 +13524,12 @@ function renderModulesSettings(){
     if (m.homepage) meta.push('<a href="' + escapeHtml(m.homepage) + '" data-module-link="1">Website</a>');
     if (m.install) meta.push(escapeHtml(moduleInstallLabel(m)));
     if (meta.length) h += '<div class="module-card-meta">' + meta.join(' · ') + '</div>';
+    if (on) declaredModuleSettings(m.id).forEach(function(s){
+      var v = moduleSettingsFor(m.id)[s.id];
+      h += '<div class="menu-row switch-row module-setting-row" role="switch" tabindex="0" aria-checked="' + v + '" aria-label="' + escapeHtml(s.label) + '" data-module-setting="' + escapeHtml(s.id) + '">' +
+        '<span class="pref-text"><span class="menu-row-label">' + escapeHtml(s.label) + '</span><span class="pref-hint">' + escapeHtml(s.hint) + '</span></span>' +
+        '<span class="switch' + (v ? ' on' : '') + '"><span class="switch-knob"></span></span></div>';
+    });
     if (note) h += '<div class="' + (note.error ? 'module-card-error' : 'module-card-note') + '">' + escapeHtml(note.text) + '</div>';
     h += '<div class="module-card-actions">';
     if (canManageModules && m.id){
@@ -13570,7 +13636,17 @@ function toggleModuleFromSettings(id){
      .then(function(){ return refreshModules(nowOn ? [id] : []); });
 }
 
+// The card is drawn again when its setting changes, so the row that was used gets the focus back.
+function toggleModuleSettingRow(row){
+  var moduleId = row.closest('[data-module-id]').getAttribute('data-module-id'), id = row.getAttribute('data-module-setting');
+  setModuleSetting(moduleId, id, !moduleSettingsFor(moduleId)[id]);
+  var again = settingsModulesList.querySelector('[data-module-id="' + moduleId + '"] [data-module-setting="' + id + '"]');
+  if (again) again.focus();
+}
+
 settingsModulesList.addEventListener('click', function(e){
+  var settingRow = e.target.closest('[data-module-setting]');
+  if (settingRow){ toggleModuleSettingRow(settingRow); return; }
   var link = e.target.closest('a[data-module-link]');
   if (link){
     e.preventDefault();
@@ -13622,6 +13698,8 @@ settingsModulesList.addEventListener('click', function(e){
   }
 });
 settingsModulesList.addEventListener('keydown', function(e){
+  var settingRow = e.target.closest('[data-module-setting]');
+  if (settingRow && (e.key === ' ' || e.key === 'Enter')){ e.preventDefault(); toggleModuleSettingRow(settingRow); return; }
   var toggle = e.target.closest('[data-module-toggle]');
   if (toggle && (e.key === ' ' || e.key === 'Enter')){ e.preventDefault(); toggleModuleFromSettings(toggle.getAttribute('data-module-toggle')); }
 });
@@ -13768,6 +13846,8 @@ function applySettingsBlob(data, opts){
   state.updateMode = normalizeUpdateMode(data.updateMode);
   state.updateUrl = typeof data.updateUrl === 'string' ? data.updateUrl.trim() : '';
   state.disabledModules = normalizeModuleIdList(data.disabledModules);
+  state.moduleSettings = normalizeModuleSettings(data.moduleSettings);
+  moduleSettingsChanged();
   applyDisabledModulesChange();
   syncUpdateSettings();
 
@@ -14159,6 +14239,7 @@ function buildSettingsPayload(){
     updateMode: state.updateMode,
     updateUrl: state.updateUrl,
     disabledModules: state.disabledModules.slice(),
+    moduleSettings: normalizeModuleSettings(state.moduleSettings),
     // Groups are stored as {id, name, translationCodes} — translationIds
     // is intentionally omitted here (contrast state.translationGroups,
     // the in-memory shape used everywhere else in the app) so a saved
@@ -14353,6 +14434,7 @@ function restoreSession(session){
       state.updateMode = normalizeUpdateMode(saved.updateMode);
       state.updateUrl = typeof saved.updateUrl === 'string' ? saved.updateUrl.trim() : '';
       state.disabledModules = normalizeModuleIdList(saved.disabledModules);
+      state.moduleSettings = normalizeModuleSettings(saved.moduleSettings);
       syncUpdateSettings();
       if (Array.isArray(saved.translationGroups)){
         // translationGroups entries can carry translationCodes (portable
